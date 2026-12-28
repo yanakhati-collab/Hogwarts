@@ -1098,7 +1098,15 @@ function openTimetable() {
 
 // ---------- Panel ----------
 
+// Recolor SillyTavern to match the house (colors are in style.css)
+function applyTheme() {
+    const house = getChatData().assignedHouse;
+    const root = document.documentElement;
+    HOUSES.forEach((h) => root.classList.toggle(`hp_theme_${h}`, ensureSettings().theme !== false && h === house));
+}
+
 function renderPanel() {
+    applyTheme();
     updatePrompt();
     const panel = document.getElementById("house_points_panel");
     if (!panel) return;
@@ -1139,6 +1147,7 @@ function renderPanel() {
         <div class="hp_actions">
             <button data-shift="15">+15 мин</button><button data-shift="60">+1 ч</button><button data-shift="1440">+1 день</button>
         </div>
+        <label class="hp_check"><input type="checkbox" id="hp_theme" ${ensureSettings().theme !== false ? "checked" : ""} /> Тема в цветах факультета</label>
         <label class="hp_check"><input type="checkbox" id="hp_inject" ${ensureSettings().inject !== false ? "checked" : ""} /> Бот знает факультет, палочку и расписание</label>
     `;
 
@@ -1148,6 +1157,10 @@ function renderPanel() {
     document.getElementById("hp_wand").addEventListener("click", openWandMenu);
     document.getElementById("hp_timetable").addEventListener("click", openTimetable);
     panel.querySelectorAll("[data-shift]").forEach((b) => b.addEventListener("click", () => shiftTime(Number(b.dataset.shift))));
+    document.getElementById("hp_theme").addEventListener("change", (e) => {
+        ensureSettings().theme = e.target.checked;
+        savePoints();
+    });
     document.getElementById("hp_inject").addEventListener("change", (e) => {
         ensureSettings().inject = e.target.checked;
         savePoints();
@@ -1165,7 +1178,7 @@ function createPanel() {
     const wrapper = document.createElement("div");
     wrapper.id = "house_points_wrapper";
     wrapper.innerHTML = `
-        <button id="house_points_header">Баллы факультетов <small>1.9</small> <span id="hp_toggle">▾</span></button>
+        <button id="house_points_header">Баллы факультетов <small>2.0</small> <span id="hp_toggle">▾</span></button>
         <div id="house_points_panel"></div>
         <div id="house_points_controls">
             <button id="hp_reset">Сбросить баллы</button>

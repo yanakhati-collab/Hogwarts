@@ -142,3 +142,57 @@
 #house_points_panel .hp_actions { gap: 6px; padding-bottom: 4px; }
 #house_points_panel .hp_actions button { flex: 1; font-size: 13px; }
 #hp_quiz_box .hp_actions { flex-wrap: wrap; }
+
+/* House themes: override SillyTavern's color variables, unchecking the box brings your theme back */
+html.hp_theme_gryffindor {
+    --SmartThemeBodyColor: #efe9dc !important;
+    --SmartThemeEmColor: #c9a39a !important;
+    --SmartThemeUnderlineColor: #e0b04a !important;
+    --SmartThemeQuoteColor: #f0c465 !important;
+    --SmartThemeBlurTintColor: rgba(26,8,10,0.92) !important;
+    --SmartThemeChatTintColor: rgba(26,8,10,0.85) !important;
+    --SmartThemeUserMesBlurTintColor: rgba(48,14,18,0.75) !important;
+    --SmartThemeBotMesBlurTintColor: rgba(48,14,18,0.55) !important;
+    --SmartThemeShadowColor: rgba(0,0,0,0.6) !important;
+    --SmartThemeBorderColor: #9c2a2f !important;
+}
+html.hp_theme_gryffindor #house_points_wrapper, html.hp_theme_gryffindor #hp_quiz_modal { --hp-stone: rgb(26,8,10); --hp-niche: rgb(48,14,18); --hp-brass: #e0b04a; }
+html.hp_theme_slytherin {
+    --SmartThemeBodyColor: #efe9dc !important;
+    --SmartThemeEmColor: #9fb5a8 !important;
+    --SmartThemeUnderlineColor: #b9c4c2 !important;
+    --SmartThemeQuoteColor: #7fd1a0 !important;
+    --SmartThemeBlurTintColor: rgba(6,18,13,0.92) !important;
+    --SmartThemeChatTintColor: rgba(6,18,13,0.85) !important;
+    --SmartThemeUserMesBlurTintColor: rgba(12,36,25,0.75) !important;
+    --SmartThemeBotMesBlurTintColor: rgba(12,36,25,0.55) !important;
+    --SmartThemeShadowColor: rgba(0,0,0,0.6) !important;
+    --SmartThemeBorderColor: #3c7a58 !important;
+}
+html.hp_theme_slytherin #house_points_wrapper, html.hp_theme_slytherin #hp_quiz_modal { --hp-stone: rgb(6,18,13); --hp-niche: rgb(12,36,25); --hp-brass: #b9c4c2; }
+html.hp_theme_ravenclaw {
+    --SmartThemeBodyColor: #efe9dc !important;
+    --SmartThemeEmColor: #a3aec7 !important;
+    --SmartThemeUnderlineColor: #c49a6c !important;
+    --SmartThemeQuoteColor: #8db4ff !important;
+    --SmartThemeBlurTintColor: rgba(8,12,28,0.92) !important;
+    --SmartThemeChatTintColor: rgba(8,12,28,0.85) !important;
+    --SmartThemeUserMesBlurTintColor: rgba(16,24,52,0.75) !important;
+    --SmartThemeBotMesBlurTintColor: rgba(16,24,52,0.55) !important;
+    --SmartThemeShadowColor: rgba(0,0,0,0.6) !important;
+    --SmartThemeBorderColor: #4563a8 !important;
+}
+html.hp_theme_ravenclaw #house_points_wrapper, html.hp_theme_ravenclaw #hp_quiz_modal { --hp-stone: rgb(8,12,28); --hp-niche: rgb(16,24,52); --hp-brass: #c49a6c; }
+html.hp_theme_hufflepuff {
+    --SmartThemeBodyColor: #efe9dc !important;
+    --SmartThemeEmColor: #c4b893 !important;
+    --SmartThemeUnderlineColor: #f2c94c !important;
+    --SmartThemeQuoteColor: #ffd966 !important;
+    --SmartThemeBlurTintColor: rgba(20,17,10,0.92) !important;
+    --SmartThemeChatTintColor: rgba(20,17,10,0.85) !important;
+    --SmartThemeUserMesBlurTintColor: rgba(40,33,16,0.75) !important;
+    --SmartThemeBotMesBlurTintColor: rgba(40,33,16,0.55) !important;
+    --SmartThemeShadowColor: rgba(0,0,0,0.6) !important;
+    --SmartThemeBorderColor: #b8912a !important;
+}
+html.hp_theme_hufflepuff #house_points_wrapper, html.hp_theme_hufflepuff #hp_quiz_modal { --hp-stone: rgb(20,17,10); --hp-niche: rgb(40,33,16); --hp-brass: #f2c94c; }
