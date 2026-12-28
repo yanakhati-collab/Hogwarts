@@ -1185,7 +1185,7 @@ function maybeAutoStartQuiz() {
     }, 900);
 }
 
-// ---------- Sorting quiz ----------
+// ---------- Sorting Hat quiz ----------
 
 let quizState = null;
 
@@ -1213,7 +1213,7 @@ function renderQuizModal() {
         const q = quizState.deck[quizState.step];
         modal.innerHTML = `
             <div id="hp_quiz_box">
-                <div id="hp_quiz_title">Сортировочная Шляпа — вопрос ${quizState.step + 1} из ${quizState.total}</div>
+                <div id="hp_quiz_title">Распределяющая Шляпа — вопрос ${quizState.step + 1} из ${quizState.total}</div>
                 <div id="hp_quiz_question">${q.text}</div>
                 <div id="hp_quiz_options">
                     ${q.options.map((opt, idx) => `<button class="hp_quiz_opt" data-idx="${idx}">${opt.text}</button>`).join("")}
