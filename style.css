@@ -1,0 +1,182 @@
+#house_points_wrapper {
+    position: fixed;
+    top: 60px;
+    right: 10px;
+    z-index: 3000;
+    background: rgba(20, 20, 20, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 8px;
+    color: #eee;
+    font-size: 0.85rem;
+    width: 190px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+    overflow: hidden;
+}
+
+#house_points_header {
+    padding: 6px 10px;
+    cursor: pointer;
+    font-weight: 600;
+    background: rgba(255, 255, 255, 0.06);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+#house_points_panel {
+    display: flex;
+    flex-direction: column;
+    padding: 6px 8px;
+    gap: 4px;
+}
+
+.hp-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 2px 6px;
+    border-left: 4px solid #888;
+    background: rgba(255, 255, 255, 0.04);
+    border-radius: 2px;
+}
+
+.hp-name {
+    opacity: 0.9;
+}
+
+.hp-score {
+    font-weight: 700;
+}
+
+#house_points_controls {
+    padding: 4px 8px 8px 8px;
+}
+
+#hp_reset {
+    width: 100%;
+    font-size: 0.75rem;
+    padding: 4px;
+    cursor: pointer;
+}
+
+/* --- Assigned house banner --- */
+.hp-assigned {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4px 6px;
+    margin-bottom: 4px;
+    border-left: 4px solid #888;
+    background: rgba(255, 255, 255, 0.06);
+    border-radius: 2px;
+    font-size: 0.8rem;
+}
+
+.hp-unsorted {
+    opacity: 0.85;
+}
+
+#hp_resort,
+#hp_manual {
+    font-size: 0.75rem;
+    padding: 2px 6px;
+    cursor: pointer;
+    margin-left: 4px;
+}
+
+/* --- Sorting quiz modal --- */
+#hp_quiz_modal {
+    position: fixed;
+    inset: 0;
+    z-index: 5000;
+    background: rgba(0, 0, 0, 0.65);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#hp_quiz_box {
+    background: #1b1b1b;
+    border: 2px solid #555;
+    border-radius: 10px;
+    padding: 20px;
+    width: min(420px, 90vw);
+    color: #eee;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6);
+}
+
+#hp_quiz_title {
+    font-weight: 700;
+    margin-bottom: 10px;
+    font-size: 0.95rem;
+}
+
+#hp_quiz_question {
+    margin-bottom: 14px;
+    line-height: 1.4;
+}
+
+#hp_quiz_options {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.hp_quiz_opt {
+    text-align: left;
+    padding: 8px 10px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    background: rgba(255, 255, 255, 0.06);
+    color: #eee;
+    cursor: pointer;
+}
+
+.hp_quiz_opt:hover {
+    background: rgba(255, 255, 255, 0.14);
+}
+
+.hp-course-mode {
+    opacity: 0.6;
+    font-size: 0.75rem;
+}
+
+#hp_course_edit {
+    font-size: 0.75rem;
+    padding: 2px 6px;
+    cursor: pointer;
+    margin-left: 4px;
+}
+
+#hp_course_custom_row {
+    gap: 8px;
+    margin-bottom: 12px;
+    align-items: center;
+}
+
+#hp_course_input {
+    width: 60px;
+    padding: 6px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.08);
+    color: #eee;
+}
+
+#hp_course_custom_confirm {
+    padding: 6px 10px;
+    cursor: pointer;
+}
+
+#hp_quiz_reveal {
+    font-size: 1rem;
+    line-height: 1.5;
+    margin-bottom: 14px;
+    font-style: italic;
+}
+
+#hp_quiz_cancel,
+#hp_quiz_close {
+    padding: 6px 12px;
+    cursor: pointer;
+}
