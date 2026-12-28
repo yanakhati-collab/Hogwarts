@@ -74,6 +74,13 @@ const QUIZ_QUESTIONS = [
                     "hufflepuff": 3,
                     "slytherin": 1
                 }
+            },
+            {
+                "text": "Ту, перед которой меня просили не задерживаться",
+                "weights": {
+                    "gryffindor": 2,
+                    "slytherin": 2
+                }
             }
         ]
     },
@@ -106,6 +113,13 @@ const QUIZ_QUESTIONS = [
                 "weights": {
                     "hufflepuff": 3,
                     "gryffindor": 1
+                }
+            },
+            {
+                "text": "Причинить кому-то боль по собственному незнанию",
+                "weights": {
+                    "ravenclaw": 2,
+                    "hufflepuff": 2
                 }
             }
         ]
@@ -140,6 +154,13 @@ const QUIZ_QUESTIONS = [
                     "hufflepuff": 3,
                     "ravenclaw": 1
                 }
+            },
+            {
+                "text": "Вскрою: вдруг там что-то срочное",
+                "weights": {
+                    "gryffindor": 2,
+                    "ravenclaw": 2
+                }
             }
         ]
     },
@@ -172,6 +193,13 @@ const QUIZ_QUESTIONS = [
                 "weights": {
                     "hufflepuff": 3,
                     "gryffindor": 1
+                }
+            },
+            {
+                "text": "Тиканье часов, когда всё идёт по плану",
+                "weights": {
+                    "slytherin": 2,
+                    "hufflepuff": 2
                 }
             }
         ]
@@ -206,6 +234,13 @@ const QUIZ_QUESTIONS = [
                     "hufflepuff": 3,
                     "slytherin": 1
                 }
+            },
+            {
+                "text": "Зажгу Люмос и пойду вперёд: кто-то же должен",
+                "weights": {
+                    "gryffindor": 2,
+                    "hufflepuff": 2
+                }
             }
         ]
     },
@@ -238,6 +273,13 @@ const QUIZ_QUESTIONS = [
                 "weights": {
                     "hufflepuff": 3,
                     "slytherin": 1
+                }
+            },
+            {
+                "text": "Отолью образец во флакон: вдруг получилось что-то полезное",
+                "weights": {
+                    "slytherin": 2,
+                    "ravenclaw": 2
                 }
             }
         ]
@@ -272,6 +314,13 @@ const QUIZ_QUESTIONS = [
                     "hufflepuff": 3,
                     "ravenclaw": 1
                 }
+            },
+            {
+                "text": "«С тобой лучше не связываться»",
+                "weights": {
+                    "gryffindor": 2,
+                    "slytherin": 2
+                }
             }
         ]
     },
@@ -304,6 +353,13 @@ const QUIZ_QUESTIONS = [
                 "weights": {
                     "hufflepuff": 3,
                     "gryffindor": 1
+                }
+            },
+            {
+                "text": "Сначала узнаю, почему его дали именно мне",
+                "weights": {
+                    "ravenclaw": 2,
+                    "hufflepuff": 2
                 }
             }
         ]
@@ -338,6 +394,13 @@ const QUIZ_QUESTIONS = [
                     "hufflepuff": 3,
                     "ravenclaw": 1
                 }
+            },
+            {
+                "text": "Делаю то, чего никто не ждёт, даже свои",
+                "weights": {
+                    "gryffindor": 2,
+                    "ravenclaw": 2
+                }
             }
         ]
     },
@@ -370,6 +433,13 @@ const QUIZ_QUESTIONS = [
                 "weights": {
                     "hufflepuff": 3,
                     "ravenclaw": 1
+                }
+            },
+            {
+                "text": "Дом, где все близкие ни в чём не нуждаются",
+                "weights": {
+                    "slytherin": 2,
+                    "hufflepuff": 2
                 }
             }
         ]
@@ -404,6 +474,13 @@ const QUIZ_QUESTIONS = [
                     "hufflepuff": 3,
                     "ravenclaw": 1
                 }
+            },
+            {
+                "text": "Нарушу открыто, если оно кому-то вредит",
+                "weights": {
+                    "gryffindor": 2,
+                    "hufflepuff": 2
+                }
             }
         ]
     },
@@ -436,6 +513,13 @@ const QUIZ_QUESTIONS = [
                 "weights": {
                     "hufflepuff": 3,
                     "ravenclaw": 1
+                }
+            },
+            {
+                "text": "Фестрала, которого видят не все",
+                "weights": {
+                    "slytherin": 2,
+                    "ravenclaw": 2
                 }
             }
         ]
@@ -470,6 +554,13 @@ const QUIZ_QUESTIONS = [
                     "hufflepuff": 3,
                     "ravenclaw": 1
                 }
+            },
+            {
+                "text": "Разберусь с угрозой без лишних свидетелей",
+                "weights": {
+                    "gryffindor": 2,
+                    "slytherin": 2
+                }
             }
         ]
     },
@@ -502,6 +593,13 @@ const QUIZ_QUESTIONS = [
                 "weights": {
                     "hufflepuff": 3,
                     "gryffindor": 1
+                }
+            },
+            {
+                "text": "Честно признаюсь и попрошу о переносе",
+                "weights": {
+                    "ravenclaw": 2,
+                    "hufflepuff": 2
                 }
             }
         ]
@@ -536,6 +634,13 @@ const QUIZ_QUESTIONS = [
                     "hufflepuff": 3,
                     "gryffindor": 1
                 }
+            },
+            {
+                "text": "Карту мест, где ещё никто не бывал",
+                "weights": {
+                    "gryffindor": 2,
+                    "ravenclaw": 2
+                }
             }
         ]
     },
@@ -568,6 +673,13 @@ const QUIZ_QUESTIONS = [
                 "weights": {
                     "hufflepuff": 3,
                     "gryffindor": 1
+                }
+            },
+            {
+                "text": "Вежливо откажусь и запомню этого человека",
+                "weights": {
+                    "slytherin": 2,
+                    "hufflepuff": 2
                 }
             }
         ]
@@ -1053,7 +1165,7 @@ function createPanel() {
     const wrapper = document.createElement("div");
     wrapper.id = "house_points_wrapper";
     wrapper.innerHTML = `
-        <button id="house_points_header">Баллы факультетов <small>1.8</small> <span id="hp_toggle">▾</span></button>
+        <button id="house_points_header">Баллы факультетов <small>1.9</small> <span id="hp_toggle">▾</span></button>
         <div id="house_points_panel"></div>
         <div id="house_points_controls">
             <button id="hp_reset">Сбросить баллы</button>
