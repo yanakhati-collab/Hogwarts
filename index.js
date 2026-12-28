@@ -35,75 +35,553 @@ const HOUSE_REVEAL_TEXT = {
     hufflepuff: "Верность, что не меняется от выгоды... Таким, как ты, рады в ПУФФЕНДУЕ!",
 };
 
-const HOUSE_TIEBREAK_OPTION = {
-    gryffindor: "Встретить испытание лицом к лицу, не отступая",
-    slytherin: "Найти обходной путь, который даст преимущество",
-    ravenclaw: "Сначала разобраться, в чём вообще суть испытания",
-    hufflepuff: "Пройти испытание так, чтобы никто не пострадал",
-};
-
 // Matches: [GRYFFINDOR+10]  [Slytherin -5]  [RAVENCLAW: +15]  [hufflepuff:-3]
 const TAG_REGEX = /\[\s*(gryffindor|slytherin|ravenclaw|hufflepuff)\s*:?\s*([+-]\s*\d+)\s*\]/gi;
 
 // Matches the setting from the lorebook: golden trio on their penultimate (6th) year
 const TRIO_COURSE = 6;
 
+// Each quiz picks QUIZ_LENGTH random questions, answers are shuffled too
+const QUIZ_LENGTH = 7;
 const QUIZ_QUESTIONS = [
     {
-        text: "Тебя разбудили ночью криком «Пожар!» в соседней комнате. Твои действия?",
-        options: [
-            { text: "Бросаюсь туда немедленно, разбираться буду потом", weights: { gryffindor: 3 } },
-            { text: "Сначала соображаю, чем и как тушить, чтобы не навредить сильнее", weights: { ravenclaw: 2, slytherin: 1 } },
-            { text: "Поднимаю всех соседей и организую порядок эвакуации", weights: { hufflepuff: 3 } },
-            { text: "Замечаю, что все отвлечены, и думаю, как это обратить себе на пользу", weights: { slytherin: 3 } },
-        ],
+        "text": "Перед тобой четыре двери без подписей. Какую откроешь?",
+        "options": [
+            {
+                "text": "Ту, из-за которой доносится шум",
+                "weights": {
+                    "gryffindor": 3,
+                    "ravenclaw": 1
+                }
+            },
+            {
+                "text": "Ту, которую кто-то очень старался спрятать",
+                "weights": {
+                    "slytherin": 3,
+                    "gryffindor": 1
+                }
+            },
+            {
+                "text": "Ту, на которой странная резьба",
+                "weights": {
+                    "ravenclaw": 3,
+                    "hufflepuff": 1
+                }
+            },
+            {
+                "text": "Ту, из-под которой тянет теплом",
+                "weights": {
+                    "hufflepuff": 3,
+                    "slytherin": 1
+                }
+            }
+        ]
     },
     {
-        text: "Тебе предложили отличную возможность, но она требует нарушить одно важное правило. Что делаешь?",
-        options: [
-            { text: "Нарушаю не раздумывая, если цель того стоит", weights: { gryffindor: 2, slytherin: 1 } },
-            { text: "Ищу способ добиться того же результата, не нарушая правил", weights: { hufflepuff: 2, ravenclaw: 1 } },
-            { text: "Взвешиваю, что получу и чем рискую, прежде чем решать", weights: { slytherin: 3 } },
-            { text: "Отказываюсь — правила есть правила", weights: { hufflepuff: 3 } },
-        ],
+        "text": "Что из этого тебе было бы труднее всего вынести?",
+        "options": [
+            {
+                "text": "Знать, что промолчать было проще, и ты промолчал(а)",
+                "weights": {
+                    "gryffindor": 3,
+                    "hufflepuff": 1
+                }
+            },
+            {
+                "text": "Прожить жизнь, о которой нечего рассказать",
+                "weights": {
+                    "slytherin": 3,
+                    "ravenclaw": 1
+                }
+            },
+            {
+                "text": "Так и не узнать ответ на важный вопрос",
+                "weights": {
+                    "ravenclaw": 3,
+                    "slytherin": 1
+                }
+            },
+            {
+                "text": "Что кто-то рассчитывал на тебя зря",
+                "weights": {
+                    "hufflepuff": 3,
+                    "gryffindor": 1
+                }
+            }
+        ]
     },
     {
-        text: "Что тебя сильнее всего мотивирует в учёбе и делах?",
-        options: [
-            { text: "Доказать, что я могу то, что считается невозможным", weights: { gryffindor: 3 } },
-            { text: "Понять, как всё устроено, просто потому что интересно", weights: { ravenclaw: 3 } },
-            { text: "Добиться признанного статуса и влияния", weights: { slytherin: 3 } },
-            { text: "Быть полезным тем, кто рядом", weights: { hufflepuff: 3 } },
-        ],
+        "text": "Ты находишь на полу чужое запечатанное письмо.",
+        "options": [
+            {
+                "text": "Найду адресата и отдам из рук в руки, заодно посмотрю на реакцию",
+                "weights": {
+                    "gryffindor": 3,
+                    "slytherin": 1
+                }
+            },
+            {
+                "text": "Придержу: сначала пойму, чьё оно и что это даёт",
+                "weights": {
+                    "slytherin": 3,
+                    "hufflepuff": 1
+                }
+            },
+            {
+                "text": "Рассмотрю печать, почерк и бумагу, не вскрывая",
+                "weights": {
+                    "ravenclaw": 3,
+                    "gryffindor": 1
+                }
+            },
+            {
+                "text": "Отнесу туда, где его точно будут искать",
+                "weights": {
+                    "hufflepuff": 3,
+                    "ravenclaw": 1
+                }
+            }
+        ]
     },
     {
-        text: "Друг совершил серьёзную ошибку и просит прикрыть его перед преподавателем. Твоя реакция?",
-        options: [
-            { text: "Прикрываю — разберёмся между собой, чужих в это не впутываем", weights: { gryffindor: 1, slytherin: 2 } },
-            { text: "Помогаю ему признаться и пройти через последствия вместе", weights: { hufflepuff: 3 } },
-            { text: "Сначала узнаю все детали истории, потом решаю", weights: { ravenclaw: 3 } },
-            { text: "Прикрою, но запомню это как его должок передо мной", weights: { slytherin: 3 } },
-        ],
+        "text": "Выбери звук, который тебя успокаивает.",
+        "options": [
+            {
+                "text": "Ветер перед грозой",
+                "weights": {
+                    "gryffindor": 3,
+                    "ravenclaw": 1
+                }
+            },
+            {
+                "text": "Плеск воды о камень",
+                "weights": {
+                    "slytherin": 3,
+                    "ravenclaw": 1
+                }
+            },
+            {
+                "text": "Шелест страниц",
+                "weights": {
+                    "ravenclaw": 3,
+                    "hufflepuff": 1
+                }
+            },
+            {
+                "text": "Треск камина и голоса за стеной",
+                "weights": {
+                    "hufflepuff": 3,
+                    "gryffindor": 1
+                }
+            }
+        ]
     },
     {
-        text: "В библиотеке ты находишь книгу с явно опасными тёмными заклинаниями. Что делаешь?",
-        options: [
-            { text: "Сдаю преподавателю — ей тут не место", weights: { hufflepuff: 2, gryffindor: 1 } },
-            { text: "Внимательно изучаю её из чистого любопытства, аккуратно", weights: { ravenclaw: 3 } },
-            { text: "Забираю себе — такое знание однажды может пригодиться", weights: { slytherin: 3 } },
-            { text: "Пробую одно из заклинаний прямо там же, рискуя", weights: { gryffindor: 3 } },
-        ],
+        "text": "В запретной части замка погас свет. Первая мысль?",
+        "options": [
+            {
+                "text": "«Наконец-то что-то интересное»",
+                "weights": {
+                    "gryffindor": 3,
+                    "slytherin": 1
+                }
+            },
+            {
+                "text": "«Кто это сделал и зачем?»",
+                "weights": {
+                    "slytherin": 3,
+                    "ravenclaw": 1
+                }
+            },
+            {
+                "text": "«Погас сам или по какой-то закономерности?»",
+                "weights": {
+                    "ravenclaw": 3,
+                    "gryffindor": 1
+                }
+            },
+            {
+                "text": "«Все ли рядом?»",
+                "weights": {
+                    "hufflepuff": 3,
+                    "slytherin": 1
+                }
+            }
+        ]
     },
     {
-        text: "Как ты реагируешь, если тебя публично унизили при всех?",
-        options: [
-            { text: "Отвечаю сразу и открыто, при свидетелях", weights: { gryffindor: 3 } },
-            { text: "Молча строю план, как ответить так, чтобы это запомнили надолго", weights: { slytherin: 3 } },
-            { text: "Разбираюсь, что вообще произошло и почему, прежде чем реагировать", weights: { ravenclaw: 3 } },
-            { text: "Ухожу — не вижу смысла в публичном конфликте", weights: { hufflepuff: 3 } },
-        ],
+        "text": "Зелье в твоём котле внезапно стало не того цвета.",
+        "options": [
+            {
+                "text": "Добавлю то, что подсказывает чутьё",
+                "weights": {
+                    "gryffindor": 3,
+                    "ravenclaw": 1
+                }
+            },
+            {
+                "text": "Незаметно исправлю, пока никто не увидел",
+                "weights": {
+                    "slytherin": 3,
+                    "ravenclaw": 1
+                }
+            },
+            {
+                "text": "Вспомню, на каком шаге всё пошло не так",
+                "weights": {
+                    "ravenclaw": 3,
+                    "hufflepuff": 1
+                }
+            },
+            {
+                "text": "Начну заново, уже без спешки",
+                "weights": {
+                    "hufflepuff": 3,
+                    "slytherin": 1
+                }
+            }
+        ]
     },
+    {
+        "text": "Какой комплимент тебе приятнее?",
+        "options": [
+            {
+                "text": "«С тобой не страшно»",
+                "weights": {
+                    "gryffindor": 3,
+                    "hufflepuff": 1
+                }
+            },
+            {
+                "text": "«Тебя невозможно обвести вокруг пальца»",
+                "weights": {
+                    "slytherin": 3,
+                    "gryffindor": 1
+                }
+            },
+            {
+                "text": "«Я бы до такого не додумался»",
+                "weights": {
+                    "ravenclaw": 3,
+                    "slytherin": 1
+                }
+            },
+            {
+                "text": "«Ты всегда доводишь дело до конца»",
+                "weights": {
+                    "hufflepuff": 3,
+                    "ravenclaw": 1
+                }
+            }
+        ]
+    },
+    {
+        "text": "Тебе дают ключ, но не говорят, от чего он.",
+        "options": [
+            {
+                "text": "Буду пробовать все замки подряд",
+                "weights": {
+                    "gryffindor": 3,
+                    "ravenclaw": 1
+                }
+            },
+            {
+                "text": "Никому о нём не скажу, пока не выясню",
+                "weights": {
+                    "slytherin": 3,
+                    "hufflepuff": 1
+                }
+            },
+            {
+                "text": "Изучу сам ключ: металл, возраст, клейма",
+                "weights": {
+                    "ravenclaw": 3,
+                    "slytherin": 1
+                }
+            },
+            {
+                "text": "Спрошу, не потерял ли его кто-то",
+                "weights": {
+                    "hufflepuff": 3,
+                    "gryffindor": 1
+                }
+            }
+        ]
+    },
+    {
+        "text": "Команда проигрывает. Что ты делаешь?",
+        "options": [
+            {
+                "text": "Иду на рискованный ход",
+                "weights": {
+                    "gryffindor": 3,
+                    "slytherin": 1
+                }
+            },
+            {
+                "text": "Ищу слабое место соперника",
+                "weights": {
+                    "slytherin": 3,
+                    "gryffindor": 1
+                }
+            },
+            {
+                "text": "Меняю план: старый явно не работает",
+                "weights": {
+                    "ravenclaw": 3,
+                    "hufflepuff": 1
+                }
+            },
+            {
+                "text": "Не даю своим опустить руки",
+                "weights": {
+                    "hufflepuff": 3,
+                    "gryffindor": 1
+                }
+            }
+        ]
+    },
+    {
+        "text": "Что ты скорее увидишь в зеркале Еиналеж?",
+        "options": [
+            {
+                "text": "Себя в тот миг, когда все затаили дыхание",
+                "weights": {
+                    "gryffindor": 3,
+                    "slytherin": 1
+                }
+            },
+            {
+                "text": "Себя, ни от кого не зависящего",
+                "weights": {
+                    "slytherin": 3,
+                    "hufflepuff": 1
+                }
+            },
+            {
+                "text": "Открытую дверь в место, которого нет на картах",
+                "weights": {
+                    "ravenclaw": 3,
+                    "gryffindor": 1
+                }
+            },
+            {
+                "text": "Длинный стол, за которым все свои",
+                "weights": {
+                    "hufflepuff": 3,
+                    "ravenclaw": 1
+                }
+            }
+        ]
+    },
+    {
+        "text": "Правило кажется тебе глупым.",
+        "options": [
+            {
+                "text": "Скажу об этом вслух",
+                "weights": {
+                    "gryffindor": 3,
+                    "slytherin": 1
+                }
+            },
+            {
+                "text": "Найду в нём лазейку",
+                "weights": {
+                    "slytherin": 3,
+                    "ravenclaw": 1
+                }
+            },
+            {
+                "text": "Выясню, после чего его вообще ввели",
+                "weights": {
+                    "ravenclaw": 3,
+                    "gryffindor": 1
+                }
+            },
+            {
+                "text": "Буду соблюдать, пока не добьюсь отмены",
+                "weights": {
+                    "hufflepuff": 3,
+                    "ravenclaw": 1
+                }
+            }
+        ]
+    },
+    {
+        "text": "Какое существо ты подпустишь ближе?",
+        "options": [
+            {
+                "text": "Гиппогрифа, который смотрит с вызовом",
+                "weights": {
+                    "gryffindor": 3,
+                    "hufflepuff": 1
+                }
+            },
+            {
+                "text": "Змею, которая заговорила первой",
+                "weights": {
+                    "slytherin": 3,
+                    "gryffindor": 1
+                }
+            },
+            {
+                "text": "Сфинкса с загадкой",
+                "weights": {
+                    "ravenclaw": 3,
+                    "slytherin": 1
+                }
+            },
+            {
+                "text": "Нюхлера, который уже залез тебе в карман",
+                "weights": {
+                    "hufflepuff": 3,
+                    "ravenclaw": 1
+                }
+            }
+        ]
+    },
+    {
+        "text": "Тебе доверили тайну, которая может навредить третьему человеку.",
+        "options": [
+            {
+                "text": "Предупрежу его, даже если поссорюсь с тем, кто доверился",
+                "weights": {
+                    "gryffindor": 3,
+                    "hufflepuff": 1
+                }
+            },
+            {
+                "text": "Сохраню: тайны стоят дорого, а свои важнее чужих",
+                "weights": {
+                    "slytherin": 3,
+                    "hufflepuff": 1
+                }
+            },
+            {
+                "text": "Сначала проверю, правда ли это",
+                "weights": {
+                    "ravenclaw": 3,
+                    "gryffindor": 1
+                }
+            },
+            {
+                "text": "Уговорю доверившегося исправить всё самому",
+                "weights": {
+                    "hufflepuff": 3,
+                    "ravenclaw": 1
+                }
+            }
+        ]
+    },
+    {
+        "text": "Экзамен через час, а ты не готов(а).",
+        "options": [
+            {
+                "text": "Положусь на удачу и наглость",
+                "weights": {
+                    "gryffindor": 3,
+                    "ravenclaw": 1
+                }
+            },
+            {
+                "text": "Узнаю, что именно любит спрашивать преподаватель",
+                "weights": {
+                    "slytherin": 3,
+                    "ravenclaw": 1
+                }
+            },
+            {
+                "text": "Выучу одну тему, зато как следует",
+                "weights": {
+                    "ravenclaw": 3,
+                    "hufflepuff": 1
+                }
+            },
+            {
+                "text": "Сяду повторять вместе с теми, кто тоже не успел",
+                "weights": {
+                    "hufflepuff": 3,
+                    "gryffindor": 1
+                }
+            }
+        ]
+    },
+    {
+        "text": "Какую награду ты выберешь?",
+        "options": [
+            {
+                "text": "Шрам с хорошей историей",
+                "weights": {
+                    "gryffindor": 3,
+                    "hufflepuff": 1
+                }
+            },
+            {
+                "text": "Имя, которое открывает двери",
+                "weights": {
+                    "slytherin": 3,
+                    "ravenclaw": 1
+                }
+            },
+            {
+                "text": "Книгу, существующую в одном экземпляре",
+                "weights": {
+                    "ravenclaw": 3,
+                    "slytherin": 1
+                }
+            },
+            {
+                "text": "Место, где тебя всегда ждут",
+                "weights": {
+                    "hufflepuff": 3,
+                    "gryffindor": 1
+                }
+            }
+        ]
+    },
+    {
+        "text": "Незнакомец в «Кабаньей голове» предлагает пари.",
+        "options": [
+            {
+                "text": "Соглашаюсь: проиграю, так красиво",
+                "weights": {
+                    "gryffindor": 3,
+                    "slytherin": 1
+                }
+            },
+            {
+                "text": "Соглашаюсь, но сначала меняю условия",
+                "weights": {
+                    "slytherin": 3,
+                    "ravenclaw": 1
+                }
+            },
+            {
+                "text": "Просчитываю, в чём подвох",
+                "weights": {
+                    "ravenclaw": 3,
+                    "slytherin": 1
+                }
+            },
+            {
+                "text": "Отказываюсь и увожу друзей, которые уже загорелись",
+                "weights": {
+                    "hufflepuff": 3,
+                    "gryffindor": 1
+                }
+            }
+        ]
+    }
 ];
+
+function shuffle(list) {
+    const a = [...list];
+    for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+}
 
 function emptyScore() {
     return { gryffindor: 0, slytherin: 0, ravenclaw: 0, hufflepuff: 0 };
@@ -153,7 +631,11 @@ function getChatData() {
         if (existing.course === undefined) existing.course = TRIO_COURSE;
         if (existing.courseMode === undefined) existing.courseMode = "trio";
     }
-    return settings.chats[chatId];
+    const chat = settings.chats[chatId];
+    chat.time ??= 8 * 60; // Monday 08:00
+    chat.step ??= 10;
+    chat.schedule ??= null;
+    return chat;
 }
 
 function savePoints() {
@@ -185,8 +667,23 @@ function onMessageRendered(messageId) {
     if (message.extra && message.extra.house_points_processed) return;
     if (typeof message.mes !== "string") return;
 
-    const { cleaned, found } = stripAndApplyTags(message.mes);
-    if (!found) return;
+    let newTime = null;
+    const withoutTime = message.mes.replace(TIME_REGEX, (match, day, hh, mm) => {
+        newTime = parseSchedule(`${day} ${hh}:${mm} x`)[0].at;
+        return "";
+    });
+    const data = getChatData();
+    if (newTime !== null) {
+        data.time = newTime;
+        data.lastTick = messageId;
+        savePoints();
+    } else if (messageId > 0 && data.lastTick !== messageId) {
+        data.lastTick = messageId; // swipes keep the same id, so time does not jump
+        shiftTime(data.step);
+    }
+
+    const { cleaned, found } = stripAndApplyTags(withoutTime);
+    if (!found && newTime === null) return;
 
     message.mes = cleaned;
     if (!message.extra) message.extra = {};
@@ -379,9 +876,112 @@ function updatePrompt() {
         if (data.assignedHouse) lines.push(`Факультет {{user}}: ${HOUSE_LABELS[data.assignedHouse]}.`);
         lines.push(`Курс: ${data.course}.`);
         const w = data.wand;
+        const t = timetableStatus(data);
+        lines.push(`Игровое время: ${formatTime(data.time)}. Сейчас по расписанию: ${t.now}. Дальше: ${t.next}.`);
+        lines.push("Если в сцене прошло заметно много времени, добавь в конце ответа тег с новым временем в формате [TIME Вт 14:30].");
         if (w) lines.push(`Палочка {{user}}: ${w.wood}, ${w.core}, ${w.length} дюймов, ${w.flex}. Особенность: ${w.trait}.`);
     }
     getContext().setExtensionPrompt(PROMPT_KEY, lines.join("\n"), 1, 4);
+}
+
+// ---------- Timetable ----------
+
+const DAYS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
+const LESSON_MIN = 60;
+const TIME_REGEX = /\[\s*TIME\s+(Пн|Вт|Ср|Чт|Пт|Сб|Вс)\s+([01]?\d|2[0-3]):([0-5]\d)\s*\]/gi;
+const MEALS = [["Завтрак", 480, 540], ["Обед", 750, 840], ["Ужин", 1140, 1200]];
+
+function defaultSchedule(course) {
+    const S = ["09:00", "10:15", "11:30", "14:00", "15:15"];
+    const T = "Трансфигурация", Z = "Заклинания", P = "Зельеварение", D = "Защита от Тёмных искусств",
+        H = "Травология", I = "История магии", M = "Уход за магическими существами", R = "Прорицания", F = "Полёты на метле";
+    let week;
+    if (course <= 2) week = [[T, Z, I, H], [P, P, D], [Z, H, T, course === 1 ? F : I], [D, T, I], [P, Z, H]];
+    else if (course <= 5) week = [[T, Z, I, M, R], [P, P, D], [Z, H, T, R], [D, T, I, M], [P, Z, H]];
+    else week = [[T, "", Z, D], [P, P, "", H], ["", Z, T], [D, D, "", P], [T, "", H, Z]];
+    const lines = [];
+    week.forEach((day, d) => day.forEach((name, i) => name && lines.push(`${DAYS[d]} ${S[i]} ${name}`)));
+    lines.push("Ср 23:00 Астрономия");
+    if (course === 6) lines.push("Сб 10:15 Трансгрессия");
+    return lines.join("\n");
+}
+
+function parseSchedule(text) {
+    return text.split("\n").map((line) => {
+        const m = line.trim().match(/^(Пн|Вт|Ср|Чт|Пт|Сб|Вс)\s+([01]?\d|2[0-3])[:.]([0-5]\d)\s+(.+)$/i);
+        if (!m) return null;
+        const day = DAYS.findIndex((d) => d.toLowerCase() === m[1].toLowerCase());
+        return { at: day * 1440 + Number(m[2]) * 60 + Number(m[3]), name: m[4] };
+    }).filter(Boolean).sort((a, b) => a.at - b.at);
+}
+
+// data.time is minutes since Monday 00:00
+function formatTime(t) {
+    const hh = String(Math.floor((t % 1440) / 60)).padStart(2, "0");
+    const mm = String(t % 60).padStart(2, "0");
+    return `${DAYS[Math.floor(t / 1440)]} ${hh}:${mm}`;
+}
+
+function formatSpan(min) {
+    const d = Math.floor(min / 1440), h = Math.floor((min % 1440) / 60), m = min % 60;
+    return [d && `${d} д`, h && `${h} ч`, !d && m && `${m} мин`].filter(Boolean).join(" ");
+}
+
+function timetableStatus(data) {
+    const lessons = parseSchedule(data.schedule ?? defaultSchedule(data.course));
+    const t = data.time;
+    const day = t % 1440;
+    const current = lessons.find((l) => t >= l.at && t < l.at + LESSON_MIN);
+    const meal = MEALS.find(([, from, to]) => day >= from && day < to);
+    let now;
+    if (current) now = `${current.name}, ещё ${formatSpan(current.at + LESSON_MIN - t)}`;
+    else if (meal) now = meal[0];
+    else if (day >= 1320 || day < 420) now = "Ночь, отбой";
+    else now = "Свободное время";
+    const next = lessons.find((l) => l.at > t) || lessons[0];
+    const wait = next ? (next.at - t + 10080) % 10080 : 0;
+    return { now, next: next ? `${next.name} через ${formatSpan(wait || 10080)}` : "уроков нет" };
+}
+
+function shiftTime(minutes) {
+    const data = getChatData();
+    data.time = (data.time + minutes + 10080) % 10080;
+    savePoints();
+}
+
+function openTimetable() {
+    const data = getChatData();
+    const modal = getModal();
+    modal.innerHTML = `
+        <div id="hp_quiz_box">
+            <div id="hp_quiz_title">Расписание, ${data.course} курс</div>
+            <label>Сейчас в игре<input id="hp_t_now" value="${formatTime(data.time)}" /></label>
+            <label>Минут проходит за один ответ бота<input id="hp_t_step" type="number" min="0" max="240" value="${data.step}" /></label>
+            <label>Уроки по одному в строке: день, время, предмет<textarea id="hp_t_list" rows="10">${esc(data.schedule ?? defaultSchedule(data.course))}</textarea></label>
+            <div class="hp_actions">
+                <button id="hp_t_save">Сохранить</button>
+                <button id="hp_t_default">Вернуть стандартное</button>
+                <button id="hp_quiz_cancel">Отмена</button>
+            </div>
+        </div>`;
+    document.getElementById("hp_t_save").addEventListener("click", () => {
+        const fresh = getChatData();
+        const now = parseSchedule(document.getElementById("hp_t_now").value + " x")[0];
+        if (!now) {
+            document.getElementById("hp_t_now").focus();
+            return;
+        }
+        const list = document.getElementById("hp_t_list").value.trim();
+        fresh.time = now.at;
+        fresh.step = Math.max(0, parseInt(document.getElementById("hp_t_step").value, 10) || 0);
+        fresh.schedule = list === defaultSchedule(fresh.course) ? null : list;
+        savePoints();
+        closeQuizModal();
+    });
+    document.getElementById("hp_t_default").addEventListener("click", () => {
+        document.getElementById("hp_t_list").value = defaultSchedule(getChatData().course);
+    });
+    document.getElementById("hp_quiz_cancel").addEventListener("click", closeQuizModal);
 }
 
 // ---------- Panel ----------
@@ -405,6 +1005,7 @@ function renderPanel() {
     }).join("");
 
     const wand = data.wand;
+    const tt = timetableStatus(data);
     panel.innerHTML = `
         <div id="hp_glasses">${glasses}</div>
         <div class="hp_line">
@@ -419,13 +1020,22 @@ function renderPanel() {
             <span>${wand ? `${esc(wand.wood)}, ${esc(wand.core.toLowerCase())}` : "Палочка не выбрана"}${wand ? `<small class="hp_trait">${esc(wand.trait)}</small>` : ""}</span>
             <button id="hp_wand" title="Волшебная палочка">🪄</button>
         </div>
-        <label class="hp_check"><input type="checkbox" id="hp_inject" ${ensureSettings().inject !== false ? "checked" : ""} /> Бот знает факультет, курс и палочку</label>
+        <div class="hp_line">
+            <span>${formatTime(data.time)}: ${esc(tt.now)}<small class="hp_trait">${esc(tt.next)}</small></span>
+            <button id="hp_timetable" title="Расписание">📜</button>
+        </div>
+        <div class="hp_actions">
+            <button data-shift="15">+15 мин</button><button data-shift="60">+1 ч</button><button data-shift="1440">+1 день</button>
+        </div>
+        <label class="hp_check"><input type="checkbox" id="hp_inject" ${ensureSettings().inject !== false ? "checked" : ""} /> Бот знает факультет, палочку и расписание</label>
     `;
 
     document.getElementById("hp_resort").addEventListener("click", startQuiz);
     document.getElementById("hp_manual").addEventListener("click", openManualSelect);
     document.getElementById("hp_course_edit").addEventListener("click", openCourseSelect);
     document.getElementById("hp_wand").addEventListener("click", openWandMenu);
+    document.getElementById("hp_timetable").addEventListener("click", openTimetable);
+    panel.querySelectorAll("[data-shift]").forEach((b) => b.addEventListener("click", () => shiftTime(Number(b.dataset.shift))));
     document.getElementById("hp_inject").addEventListener("change", (e) => {
         ensureSettings().inject = e.target.checked;
         savePoints();
@@ -586,7 +1196,8 @@ function closeQuizModal() {
 }
 
 function startQuiz() {
-    quizState = { step: 0, scores: emptyScore(), tiebreakRound: 0 };
+    const deck = shuffle(QUIZ_QUESTIONS).map((q) => ({ text: q.text, options: shuffle(q.options) }));
+    quizState = { step: 0, scores: emptyScore(), deck, total: QUIZ_LENGTH };
     renderQuizModal();
 }
 
@@ -598,11 +1209,11 @@ function renderQuizModal() {
         document.body.appendChild(modal);
     }
 
-    if (quizState.step < QUIZ_QUESTIONS.length) {
-        const q = QUIZ_QUESTIONS[quizState.step];
+    if (quizState.step < quizState.total) {
+        const q = quizState.deck[quizState.step];
         modal.innerHTML = `
             <div id="hp_quiz_box">
-                <div id="hp_quiz_title">Сортировочная Шляпа — вопрос ${quizState.step + 1} из ${QUIZ_QUESTIONS.length}</div>
+                <div id="hp_quiz_title">Сортировочная Шляпа — вопрос ${quizState.step + 1} из ${quizState.total}</div>
                 <div id="hp_quiz_question">${q.text}</div>
                 <div id="hp_quiz_options">
                     ${q.options.map((opt, idx) => `<button class="hp_quiz_opt" data-idx="${idx}">${opt.text}</button>`).join("")}
@@ -628,35 +1239,13 @@ function renderQuizModal() {
     const maxScore = Math.max(...HOUSES.map((h) => quizState.scores[h]));
     const topHouses = HOUSES.filter((h) => quizState.scores[h] === maxScore);
 
-    if (topHouses.length === 1) {
-        revealHouse(topHouses[0]);
+    // a tie: the Hat asks one more question, and picks by itself if the deck runs out
+    if (topHouses.length > 1 && quizState.total < quizState.deck.length) {
+        quizState.total += 1;
+        renderQuizModal();
         return;
     }
-
-    quizState.tiebreakRound += 1;
-    if (quizState.tiebreakRound > 3) {
-        revealHouse(topHouses[0]);
-        return;
-    }
-
-    modal.innerHTML = `
-        <div id="hp_quiz_box">
-            <div id="hp_quiz_title">Шляпа колеблется...</div>
-            <div id="hp_quiz_question">Непросто... Последний вопрос: как ты встретишь по-настоящему сложное испытание?</div>
-            <div id="hp_quiz_options">
-                ${topHouses.map((h) => `<button class="hp_quiz_opt" data-house="${h}">${HOUSE_TIEBREAK_OPTION[h]}</button>`).join("")}
-            </div>
-            <button id="hp_quiz_cancel">Отмена</button>
-        </div>
-    `;
-    modal.querySelectorAll(".hp_quiz_opt").forEach((btn) => {
-        btn.addEventListener("click", () => {
-            const chosenHouse = btn.dataset.house;
-            quizState.scores[chosenHouse] += 1;
-            renderQuizModal();
-        });
-    });
-    document.getElementById("hp_quiz_cancel").addEventListener("click", closeQuizModal);
+    revealHouse(shuffle(topHouses)[0]);
 }
 
 function revealHouse(house) {

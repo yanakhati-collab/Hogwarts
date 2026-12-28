@@ -137,3 +137,8 @@
 .hp_wand_card p { margin: 8px 0 0; font-style: italic; }
 
 @media (prefers-reduced-motion: reduce) { .hp_gems { transition: none; } }
+
+/* Timetable */
+#house_points_panel .hp_actions { gap: 6px; padding-bottom: 4px; }
+#house_points_panel .hp_actions button { flex: 1; font-size: 13px; }
+#hp_quiz_box .hp_actions { flex-wrap: wrap; }
