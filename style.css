@@ -236,3 +236,23 @@ html.hp_theme_hufflepuff { --hpt-letter:"П"; }
 .hp_timer { height: 6px; margin-bottom: 10px; border-radius: 3px; overflow: hidden; background: rgba(255, 255, 255, 0.1); }
 .hp_timer i { display: block; height: 100%; background: var(--hp-brass); transform-origin: left; animation: hpTimer linear forwards; }
 @keyframes hpTimer { to { transform: scaleX(0); } }
+
+/* Hourglasses */
+.hp_hourglass { width: 46px; height: 92px; overflow: visible; }
+.hp_glassbody { fill: rgba(255, 255, 255, 0.05); stroke: rgba(236, 224, 196, 0.45); stroke-width: 1; }
+.hp_fill { fill: var(--gem); opacity: 0.85; }
+.hp_facet { fill: rgba(255, 255, 255, 0.35); }
+.hp_shine { fill: none; stroke: rgba(255, 255, 255, 0.35); stroke-width: 1.5; stroke-linecap: round; }
+.hp_brass { fill: var(--hp-brass); }
+.hp_post { stroke: var(--hp-brass); stroke-width: 1.2; opacity: 0.6; }
+.hp_mine .hp_hourglass { filter: drop-shadow(0 0 5px var(--gem)); }
+.hp_glass .hp-score { line-height: 1; }
+
+/* Phone */
+@media (max-width: 700px) {
+    #house_points_wrapper { top: calc(var(--topBarBlockSize, 40px) + 6px); right: 6px; width: min(250px, calc(100vw - 12px)); max-height: 65dvh; }
+    #house_points_wrapper.hp_collapsed { width: auto; }
+    .hp_collapsed #house_points_header { gap: 8px; font-size: 14px; }
+    #hp_quiz_box { padding: 18px 14px; font-size: 16px; }
+}
+#hp_quiz_modal { box-sizing: border-box; }

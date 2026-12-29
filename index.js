@@ -1527,6 +1527,23 @@ function applyTheme() {
     buildNav();
 }
 
+// A Great Hall style hourglass; level is 0..1 of the lower bulb
+function hourglass(id, level) {
+    const glass = "M9 8H35C35 28 24.5 35 24.5 44S35 60 35 80H9C9 60 19.5 53 19.5 44S9 28 9 8Z";
+    const top = 80 - 33 * level;
+    const gems = level > 0 ? `<g clip-path="url(#hp_clip_${id})">
+            <path class="hp_fill" d="M7 80V${top + 3}Q22 ${top - 4} 37 ${top + 3}V80Z"/>
+            <path class="hp_facet" d="M13 ${top + 8}l3 3-3 3-3-3zM25 ${top + 4}l3 3-3 3-3-3zM30 ${top + 14}l3 3-3 3-3-3zM19 ${top + 17}l3 3-3 3-3-3z"/>
+        </g>` : "";
+    return `<svg class="hp_hourglass" viewBox="0 0 44 88" aria-hidden="true">
+        <clipPath id="hp_clip_${id}"><path d="${glass}"/></clipPath>
+        <path class="hp_glassbody" d="${glass}"/>${gems}
+        <path class="hp_shine" d="M13 12C13 24 17 30 20 35M13 76C13 68 15 63 18 59"/>
+        <path class="hp_brass" d="M5 3H39V8H5zM5 80H39V85H5z"/>
+        <path class="hp_post" d="M6 8V80M38 8V80"/>
+    </svg>`;
+}
+
 function renderPanel() {
     applyTheme();
     updatePrompt();
@@ -1536,15 +1553,12 @@ function renderPanel() {
     const house = data.assignedHouse;
     const max = Math.max(50, ...HOUSES.map((h) => data.points[h]));
 
-    const glasses = HOUSES.map((h) => {
-        const fill = Math.max(0, Math.min(100, (data.points[h] / max) * 100));
-        return `
+    const glasses = HOUSES.map((h) => `
         <div class="hp_glass${h === house ? " hp_mine" : ""}" style="--gem:${HOUSE_GEMS[h]}" title="${HOUSE_LABELS[h]}">
+            ${hourglass(h, Math.max(0, Math.min(1, data.points[h] / max)))}
             <span class="hp-score">${data.points[h]}</span>
-            <div class="hp_tube"><div class="hp_gems" style="height:${fill}%"></div></div>
             <span class="hp-name">${HOUSE_SHORT[h]}</span>
-        </div>`;
-    }).join("");
+        </div>`).join("");
 
     const wand = data.wand;
     const tt = timetableStatus(data);
@@ -1624,13 +1638,14 @@ function createPanel() {
     const wrapper = document.createElement("div");
     wrapper.id = "house_points_wrapper";
     wrapper.innerHTML = `
-        <button id="house_points_header">Баллы факультетов <small>4.3</small> <span id="hp_toggle">▾</span></button>
+        <button id="house_points_header">Баллы факультетов <small>4.4</small> <span id="hp_toggle">▾</span></button>
         <div id="house_points_panel"></div>
         <div id="house_points_controls">
             <button id="hp_reset">Сбросить баллы</button>
         </div>
     `;
     document.body.appendChild(wrapper);
+    ensureSettings().collapsed ??= window.innerWidth < 700;
     setCollapsed(!!ensureSettings().collapsed);
 
     document.getElementById("house_points_header").addEventListener("click", () => {
