@@ -950,6 +950,19 @@ const SPELLS = [
     ["Инсендио", "инсендио|incendio", "M60 240L110 80L150 180L190 80L240 240"],
     ["Агуаменти", "агуаменти", "M40 160Q90 80 140 160T260 150"],
     ["Риддикулус", "риддикулус", "M80 150A70 70 0 1 1 220 150A40 40 0 1 1 140 150"],
+    ["Коллопортус", "коллопортус|colloportus", "M90 90A60 60 0 1 1 210 90L210 230L90 230L90 150"],
+    ["Обливиэйт", "обливиэйт|obliviate", "M60 200C60 60 240 60 240 150C240 230 130 230 130 160C130 130 180 130 180 160"],
+    ["Риктусемпра", "риктусемпра|rictusempra", "M40 180L80 110L120 180L160 110L200 180L240 110"],
+    ["Таранталлегра", "таранталлегра|tarantallegra", "M50 100Q100 40 150 100T250 100L250 220Q200 160 150 220"],
+    ["Глиссео", "глиссео|glisseo", "M50 70L130 70L130 140L200 140L250 240"],
+    ["Лапифорс", "лапифорс|lapifors", "M90 240L90 80Q120 40 140 120L160 120Q180 40 210 80L210 240"],
+    ["Кантис", "кантис|cantis", "M70 210C40 160 110 150 110 200L110 70Q200 80 220 160"],
+    ["Локомотор Виббли", "локомотор(?:\\s+виббли)?|locomotor", "M80 60Q180 90 100 140Q20 190 180 240L240 200"],
+    ["Антеокулатия", "антеокулатия|anteoculatia", "M60 60Q70 170 150 190Q230 170 240 60M150 190L150 250"],
+    ["Морсмордре", "морсмордре|morsmordre", "M150 50C60 60 60 190 150 190C240 190 240 60 150 50M150 190C100 220 200 240 130 270"],
+    ["Империо", "империо|imperio", "M150 60L150 240M70 120Q150 30 230 120"],
+    ["Круцио", "круцио|crucio", "M70 70L230 230L230 70L70 230"],
+    ["Авада Кедавра", "авада(?:\\s+кедавра)?|avada", "M180 40L90 160L170 150L110 270"],
 ];
 
 // A spell counts as cast when it is inside quotes or shouted with "!"
@@ -992,6 +1005,7 @@ function traceSpell([name, , path]) {
             <div id="hp_quiz_box">
                 <div id="hp_quiz_title">${name}!</div>
                 <div id="hp_quiz_question">Веди палочкой от светлой точки по контуру, не отрывая.</div>
+                <div class="hp_timer"><i></i></div>
                 <svg id="hp_trace" viewBox="0 0 300 300">
                     <path class="hp_guide" d="${path}"/><circle class="hp_start" r="10"/><polyline class="hp_ink" points=""/>
                 </svg>
@@ -1009,6 +1023,19 @@ function traceSpell([name, , path]) {
         let score = null;
         const point = (e) => new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
         const draw = () => svg.querySelector(".hp_ink").setAttribute("points", stroke.map((p) => `${p.x},${p.y}`).join(" "));
+        // the longer the movement, the more time; lower these numbers to make it harder
+        const seconds = 2 + length / 220;
+        const bar = modal.querySelector(".hp_timer i");
+        bar.style.animationDuration = `${seconds}s`;
+        const finish = () => {
+            if (score !== null || !svg.isConnected) return;
+            clearTimeout(timer);
+            bar.style.animationPlayState = "paused";
+            score = stroke ? scoreTrace(guide, stroke) : 0;
+            modal.querySelector("#hp_quiz_reveal").textContent = `${score}%, ${spellGrade(score)}`;
+            modal.querySelector("#hp_spell_done").textContent = "Дальше";
+        };
+        const timer = setTimeout(finish, seconds * 1000);
         svg.addEventListener("pointerdown", (e) => {
             if (score !== null) return;
             svg.setPointerCapture(e.pointerId);
@@ -1022,14 +1049,13 @@ function traceSpell([name, , path]) {
         svg.addEventListener("pointerup", () => {
             if (!stroke || score !== null) return;
             if (stroke.length < 5) { stroke = null; return; } // an accidental tap, try again
-            score = scoreTrace(guide, stroke);
-            modal.querySelector("#hp_quiz_reveal").textContent = `${score}%, ${spellGrade(score)}`;
-            modal.querySelector("#hp_spell_done").textContent = "Дальше";
+            finish();
         });
         // if anything else replaces or closes the window, do not leave the reply waiting
         const watcher = new MutationObserver(() => {
             if (svg.isConnected) return;
             watcher.disconnect();
+            clearTimeout(timer);
             resolve(score);
         });
         watcher.observe(document.body, { childList: true, subtree: true });
@@ -1495,7 +1521,7 @@ function createPanel() {
     const wrapper = document.createElement("div");
     wrapper.id = "house_points_wrapper";
     wrapper.innerHTML = `
-        <button id="house_points_header">Баллы факультетов <small>4.0</small> <span id="hp_toggle">▾</span></button>
+        <button id="house_points_header">Баллы факультетов <small>4.1</small> <span id="hp_toggle">▾</span></button>
         <div id="house_points_panel"></div>
         <div id="house_points_controls">
             <button id="hp_reset">Сбросить баллы</button>
