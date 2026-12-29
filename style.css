@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,700;1,500&family=Cormorant+SC:wght@700&family=Marck+Script&display=swap");
 
 #house_points_wrapper, #hp_quiz_modal {
     --hp-stone: #1d1b26;
@@ -196,3 +196,60 @@ html.hp_theme_hufflepuff {
     --SmartThemeBorderColor: #b8912a !important;
 }
 html.hp_theme_hufflepuff #house_points_wrapper, html.hp_theme_hufflepuff #hp_quiz_modal { --hp-stone: rgb(20,17,10); --hp-niche: rgb(40,33,16); --hp-brass: #f2c94c; }
+
+/* Auto mode */
+#house_points_wrapper select { width: 100%; margin: 2px 0 6px; padding: 3px; font: inherit; font-size: 13px; color: var(--hp-parchment); background: var(--hp-niche); border: 1px solid var(--hp-brass); border-radius: 4px; }
+.hp_status { font-size: 13px; font-style: italic; padding-bottom: 4px; }
+
+/* ===== Full theme ===== */
+html.hp_full body, html.hp_full #send_textarea { font-family: "Cormorant Garamond", Georgia, serif; font-weight: 500; }
+html.hp_full #bg1, html.hp_full #bg_custom { background-color: var(--hpt-deep) !important; background-image: var(--hpt-room) !important; background-size: var(--hpt-size) !important; }
+
+/* top bar, drawers, popups */
+html.hp_full #top-bar, html.hp_full #top-settings-holder { border-bottom: 2px solid var(--hpt-acc); }
+html.hp_full .drawer-content, html.hp_full .popup { border: 1px solid var(--hpt-acc) !important; border-radius: 6px 6px 14px 14px; box-shadow: 0 10px 30px rgba(0,0,0,.6); }
+html.hp_full .menu_button { border: 1px solid var(--SmartThemeBorderColor); border-radius: 4px; }
+html.hp_full .menu_button:hover { border-color: var(--hpt-acc); box-shadow: 0 0 8px var(--hpt-main); }
+
+/* messages: parchment-like cards with a house spine */
+html.hp_full #chat .mes { margin: 8px 6px; padding-top: 12px; background-color: var(--SmartThemeBotMesBlurTintColor); border: 1px solid var(--SmartThemeBorderColor); border-left: 4px solid var(--hpt-main); border-radius: 4px 14px 14px 4px; box-shadow: inset 0 0 0 3px rgba(0,0,0,.25), 0 4px 14px rgba(0,0,0,.4); }
+html.hp_full #chat .mes[is_user="true"] { background-color: var(--SmartThemeUserMesBlurTintColor); border-left-width: 1px; border-right: 4px solid var(--hpt-acc); border-radius: 14px 4px 4px 14px; }
+html.hp_full .name_text { font-family: "Cormorant SC", Georgia, serif; font-size: 1.2em; letter-spacing: .03em; color: var(--hpt-acc); }
+html.hp_full .mes .ch_name { border-bottom: 1px solid var(--SmartThemeBorderColor); padding-bottom: 3px; margin-bottom: 6px; }
+html.hp_full .mes_text { font-size: 1.1em; line-height: 1.5; }
+html.hp_full .mes_text hr { border: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--hpt-acc), transparent); }
+
+/* avatars as arched castle windows */
+html.hp_full .mes .avatar img { border-radius: 50% 50% 6px 6px / 38% 38% 6px 6px !important; border: 2px solid var(--hpt-acc) !important; box-shadow: 0 0 10px var(--hpt-main); }
+
+/* input line */
+html.hp_full #send_form { border: 1px solid var(--hpt-acc) !important; border-radius: 6px 6px 16px 16px; box-shadow: 0 0 12px var(--hpt-main); }
+html.hp_full ::-webkit-scrollbar-thumb { background-color: var(--hpt-main) !important; border-radius: 6px; }
+html.hp_full ::selection { background: var(--hpt-main); color: #fff; }
+html.hp_theme_gryffindor { --hpt-deep: #140607; --hpt-main: #a3262e; --hpt-acc: #e0b04a; --hpt-size: auto; --hpt-room: radial-gradient(ellipse 80% 55% at 50% 108%, rgba(255,140,40,.55), rgba(170,30,30,.25) 45%, transparent 75%), radial-gradient(ellipse at 50% 0, rgba(120,20,30,.45), transparent 70%); }
+html.hp_theme_slytherin { --hpt-deep: #04100c; --hpt-main: #2f7d55; --hpt-acc: #b9c4c2; --hpt-size: auto; --hpt-room: radial-gradient(ellipse 60% 40% at 25% 0, rgba(70,200,150,.30), transparent 70%), radial-gradient(ellipse 50% 35% at 80% 20%, rgba(60,160,140,.22), transparent 70%), repeating-linear-gradient(105deg, transparent 0 70px, rgba(120,220,180,.05) 90px, transparent 120px), linear-gradient(#0b2a20, #03100b); }
+html.hp_theme_ravenclaw { --hpt-deep: #060a18; --hpt-main: #3f66b8; --hpt-acc: #c49a6c; --hpt-size: 190px 190px, 130px 130px, 270px 270px, 100% 100%; --hpt-room: radial-gradient(circle at 20% 30%, rgba(255,255,255,.9) 0 1px, transparent 2px), radial-gradient(circle at 70% 75%, rgba(200,220,255,.7) 0 1px, transparent 2px), radial-gradient(circle at 60% 15%, rgba(255,235,190,.9) 0 1.5px, transparent 3px), linear-gradient(#0d1a3d, #050813); }
+html.hp_theme_hufflepuff { --hpt-deep: #141007; --hpt-main: #c99a1c; --hpt-acc: #f2c94c; --hpt-size: 100% 100%, 56px 96px, 56px 96px; --hpt-room: radial-gradient(ellipse 70% 50% at 50% 100%, rgba(255,190,60,.35), transparent 75%), radial-gradient(circle, transparent 24px, rgba(242,201,76,.10) 26px, transparent 28px), radial-gradient(circle at 0 0, transparent 24px, rgba(242,201,76,.07) 26px, transparent 28px); }
+
+/* ===== Hogwarts top bar ===== */
+.hp_nav { display: none; }
+html.hp_full .hp_nav { display: flex; flex-direction: column; align-items: center; gap: 1px; width: 100%; min-width: 0; line-height: 1.05; text-align: center; cursor: pointer; color: var(--hpt-acc); transition: filter .25s, transform .25s; }
+html.hp_full #top-settings-holder .drawer-icon { display: none !important; }
+html.hp_full #top-settings-holder .drawer::before, html.hp_full #top-settings-holder .drawer::after, html.hp_full #top-settings-holder .drawer-toggle::before, html.hp_full #top-settings-holder .drawer-toggle::after { content: none !important; }
+html.hp_full #top-settings-holder .drawer-toggle { width: 100%; height: auto !important; min-height: 52px; justify-content: center; }
+html.hp_full #top-settings-holder { height: auto !important; }
+html.hp_full #top-bar { min-height: 56px; }
+html.hp_full .hp_nav svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+html.hp_full .hp_nav b { font-family: "Cormorant SC", Georgia, serif; font-size: clamp(9px, 1.2vw, 14px); color: var(--SmartThemeBodyColor); }
+html.hp_full .hp_nav i { font-family: "Marck Script", cursive; font-style: normal; font-size: 12px; opacity: .75; }
+/* Lumos on hover */
+html.hp_full .drawer-toggle:hover .hp_nav { transform: translateY(-2px); filter: drop-shadow(0 0 6px #fff3b0); }
+@media (max-width: 800px) { html.hp_full .hp_nav i { display: none; } html.hp_full .hp_nav b { font-size: 8px; } }
+
+/* drop cap, spells in handwriting, wand instead of the send arrow */
+html.hp_full .mes[is_user="false"] .mes_text > p:first-of-type::first-letter { font-family: "Cormorant SC", Georgia, serif; font-size: 1.9em; color: var(--hpt-acc); text-shadow: 0 0 8px var(--hpt-main); }
+html.hp_full .mes_text em { font-family: "Marck Script", cursive; font-style: normal; }
+html.hp_full #send_but::before { content: "\f72b" !important; }
+html.hp_full #send_but:hover { text-shadow: 0 0 10px #fff3b0, 0 0 20px var(--hpt-acc); }
+html.hp_full #send_textarea::placeholder { font-family: "Marck Script", cursive; font-size: 1.1em; }
+@media (prefers-reduced-motion: reduce) { html.hp_full .hp_nav { transition: none; } }

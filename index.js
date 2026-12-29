@@ -789,12 +789,16 @@ function onMessageRendered(messageId) {
         data.time = newTime;
         data.lastTick = messageId;
         savePoints();
-    } else if (messageId > 0 && data.lastTick !== messageId) {
+    } else if (!ensureSettings().auto && messageId > 0 && data.lastTick !== messageId) {
         data.lastTick = messageId; // swipes keep the same id, so time does not jump
         shiftTime(data.step);
     }
 
     const { cleaned, found } = stripAndApplyTags(withoutTime);
+    if (ensureSettings().auto && messageId > 0 && !message.extra?.hp_analyzed) {
+        // tags the bot already wrote win over the model's guess
+        setTimeout(() => analyze(messageId, { time: newTime === null, points: !found }), 0);
+    }
     if (!found && newTime === null) return;
 
     message.mes = cleaned;
@@ -812,6 +816,119 @@ function onMessageRendered(messageId) {
             messageId,
         );
     }
+}
+
+// ---------- Auto mode: a model reads the roleplay ----------
+
+const ANALYST_PROMPT = `Ты ведёшь учёт в ролевой по миру Гарри Поттера. Прочитай отрывок и оцени ТОЛЬКО последний ответ, предыдущие нужны для контекста.
+1. minutes: сколько игрового времени прошло за последний ответ (целое число минут; короткий диалог это 2-10).
+2. points: баллы факультетов, только если в последнем ответе преподаватель или староста прямо начислил или снял баллы. Иначе пустой объект.
+3. reason: за что баллы, до 8 слов, или пустая строка.
+Ответь только JSON без пояснений: {"minutes":5,"points":{"gryffindor":10,"slytherin":-5},"reason":""}`;
+
+let analyzing = false;
+let autoStatus = "";
+
+async function askModel(transcript) {
+    const context = getContext();
+    const profile = ensureSettings().profile;
+    if (profile) {
+        const reply = await context.ConnectionManagerRequestService.sendRequest(profile, [
+            { role: "system", content: ANALYST_PROMPT },
+            { role: "user", content: transcript },
+        ], 1500);
+        return reply.content;
+    }
+    return context.generateRaw({ prompt: transcript, systemPrompt: ANALYST_PROMPT, responseLength: 1500 });
+}
+
+// Undo the previous reading of the same message (swipe or "read again")
+function revertAuto(data) {
+    const last = data.lastAuto;
+    if (!last) return;
+    for (const [h, v] of Object.entries(last.points)) data.points[h] -= v;
+    data.time = (data.time - last.minutes + 10080) % 10080;
+    data.lastAuto = null;
+}
+
+async function analyze(messageId, use = { time: true, points: true }) {
+    const context = getContext();
+    const message = context.chat[messageId];
+    if (!message || message.is_user || analyzing) return;
+    analyzing = true;
+    const chatId = context.chatId;
+    autoStatus = "Модель читает ролку…";
+    renderPanel();
+    try {
+        const transcript = context.chat.slice(Math.max(0, messageId - 3), messageId + 1)
+            .map((m, i, all) => `${i === all.length - 1 ? "ПОСЛЕДНИЙ ОТВЕТ. " : ""}${m.name}: ${String(m.mes).replace(TAG_REGEX, "").replace(TIME_REGEX, "")}`)
+            .join("\n\n");
+        const answer = await askModel(transcript);
+        if (getContext().chatId !== chatId) return; // the chat was switched meanwhile
+        const json = JSON.parse(String(answer).match(/\{[\s\S]*\}/)[0]);
+        const data = getChatData();
+        if (data.lastAuto?.id === messageId) revertAuto(data);
+        const record = { id: messageId, minutes: 0, points: {} };
+        if (use.time) record.minutes = Math.max(0, Math.min(1440, Math.round(Number(json.minutes)) || 0));
+        if (use.points) {
+            for (const h of HOUSES) {
+                const v = Math.max(-50, Math.min(50, Math.round(Number(json.points?.[h])) || 0));
+                if (v) record.points[h] = v;
+            }
+        }
+        data.time = (data.time + record.minutes) % 10080;
+        for (const [h, v] of Object.entries(record.points)) data.points[h] += v;
+        data.lastAuto = record;
+        const parts = Object.entries(record.points).map(([h, v]) => `${v > 0 ? "+" : ""}${v} ${HOUSE_LABELS[h]}`);
+        if (parts.length && json.reason) parts.push(`(${json.reason})`);
+        if (record.minutes) parts.push(`+${record.minutes} мин`);
+        autoStatus = parts.join(", ") || "Без изменений";
+        message.extra ??= {};
+        message.extra.hp_analyzed = true;
+        context.saveChat();
+        savePoints();
+    } catch (error) {
+        console.error("[House Points] auto mode failed", error);
+        autoStatus = "Не получилось прочитать: проверь подключение (подробности в F12)";
+    } finally {
+        analyzing = false;
+        renderPanel();
+    }
+}
+
+function lastBotMessageId() {
+    const chat = getContext().chat || [];
+    for (let i = chat.length - 1; i >= 0; i--) if (!chat[i].is_user && !chat[i].is_system) return i;
+    return -1;
+}
+
+function autoControls() {
+    const settings = ensureSettings();
+    const profiles = getContext().extensionSettings?.connectionManager?.profiles || [];
+    const options = profiles.map((p) => `<option value="${esc(p.id)}" ${p.id === settings.profile ? "selected" : ""}>${esc(p.name)}</option>`).join("");
+    return `
+        <label class="hp_check"><input type="checkbox" id="hp_auto" ${settings.auto ? "checked" : ""} /> Авто: модель читает ролку и считает время и баллы</label>
+        ${settings.auto ? `
+        <select id="hp_profile"><option value="">Текущее подключение</option>${options}</select>
+        <div class="hp_actions"><button id="hp_read">Прочитать сейчас</button>${getChatData().lastAuto ? `<button id="hp_undo">Отменить</button>` : ""}</div>
+        ${autoStatus ? `<div class="hp_status">${esc(autoStatus)}</div>` : ""}` : ""}`;
+}
+
+function bindAutoControls() {
+    document.getElementById("hp_auto").addEventListener("change", (e) => {
+        ensureSettings().auto = e.target.checked;
+        savePoints();
+    });
+    document.getElementById("hp_profile")?.addEventListener("change", (e) => {
+        ensureSettings().profile = e.target.value;
+        savePoints();
+    });
+    document.getElementById("hp_read")?.addEventListener("click", () => analyze(lastBotMessageId()));
+    document.getElementById("hp_undo")?.addEventListener("click", () => {
+        revertAuto(getChatData());
+        autoStatus = "Отменено";
+        savePoints();
+    });
 }
 
 // ---------- Wand ----------
@@ -1098,11 +1215,45 @@ function openTimetable() {
 
 // ---------- Panel ----------
 
-// Recolor SillyTavern to match the house (colors are in style.css)
+// Recolor SillyTavern to match the house (styles are in style.css)
+// Top bar: [drawer id, HP name, what is inside, 24x24 line icon]
+const NAV = [
+    ["ai-config-button", "Зелья", "настройки ИИ", "M7 4h10M8 4v3C4 9 3 13 5 17c1 2 3 3 7 3s6-1 7-3c2-4 1-8-3-10V4M5 12h14M8 20l-1 2M16 20l1 2"],
+    ["sys-settings-button", "Совятня", "подключение", "M6 4l3 3h6l3-3v10c0 4-3 6-6 6s-6-2-6-6zM9 11h.1M15 11h.1M12 13v2"],
+    ["advanced-formatting-button", "Пергамент", "формат", "M6 3h12v15a3 3 0 01-3 3H5a3 3 0 01-3-3v-2h11v2a3 3 0 003 3M6 3v13M9 8h6M9 12h6"],
+    ["WI-SP-button", "Библиотека", "лорбуки", "M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14"],
+    ["user-settings-button", "Гостиная", "интерфейс", "M7 11V6a5 5 0 0110 0v5M4 11h3v3h10v-3h3v7H4zM6 18v3M18 18v3"],
+    ["backgrounds-button", "Окна замка", "фоны", "M5 21V10a7 7 0 0114 0v11zM12 3v18M5 13h14"],
+    ["extensions-settings-button", "Выручай-комната", "расширения", "M4 21V7l8-4 8 4v14M8 21v-9a4 4 0 018 0v9M13.5 15h.1M2 21h20"],
+    ["persona-management-button", "Оборотное", "персоны", "M9 3h6M10 3v6l-5 9a2 2 0 002 3h10a2 2 0 002-3l-5-9V3M8 15h8"],
+    ["rightNavHolder", "Портреты", "персонажи", "M5 3h14v18H5zM12 7a3 3 0 110 6 3 3 0 010-6zM8 18c1-4 7-4 8 0"],
+];
+
+function buildNav() {
+    for (const [id, name, hint, path] of NAV) {
+        const toggle = document.querySelector(`#${id} .drawer-toggle`);
+        if (!toggle || toggle.querySelector(".hp_nav")) continue;
+        const label = document.createElement("span");
+        label.className = "hp_nav";
+        label.title = `${name}: ${hint}`;
+        label.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg><b>${name}</b><i>${hint}</i>`;
+        toggle.appendChild(label);
+    }
+}
+
+function themeMode() {
+    const t = ensureSettings().theme;
+    if (t === false || t === "off") return "off";
+    return t === "colors" ? "colors" : "full";
+}
+
 function applyTheme() {
     const house = getChatData().assignedHouse;
+    const mode = themeMode();
     const root = document.documentElement;
-    HOUSES.forEach((h) => root.classList.toggle(`hp_theme_${h}`, ensureSettings().theme !== false && h === house));
+    HOUSES.forEach((h) => root.classList.toggle(`hp_theme_${h}`, mode !== "off" && h === house));
+    root.classList.toggle("hp_full", mode === "full" && !!house);
+    buildNav();
 }
 
 function renderPanel() {
@@ -1147,7 +1298,10 @@ function renderPanel() {
         <div class="hp_actions">
             <button data-shift="15">+15 мин</button><button data-shift="60">+1 ч</button><button data-shift="1440">+1 день</button>
         </div>
-        <label class="hp_check"><input type="checkbox" id="hp_theme" ${ensureSettings().theme !== false ? "checked" : ""} /> Тема в цветах факультета</label>
+        ${autoControls()}
+        <label class="hp_check">Тема</label>
+        <select id="hp_theme">${[["full", "Полная тема факультета"], ["colors", "Только цвета"], ["off", "Моя тема"]]
+            .map(([v, t]) => `<option value="${v}" ${themeMode() === v ? "selected" : ""}>${t}</option>`).join("")}</select>
         <label class="hp_check"><input type="checkbox" id="hp_inject" ${ensureSettings().inject !== false ? "checked" : ""} /> Бот знает факультет, палочку и расписание</label>
     `;
 
@@ -1157,8 +1311,9 @@ function renderPanel() {
     document.getElementById("hp_wand").addEventListener("click", openWandMenu);
     document.getElementById("hp_timetable").addEventListener("click", openTimetable);
     panel.querySelectorAll("[data-shift]").forEach((b) => b.addEventListener("click", () => shiftTime(Number(b.dataset.shift))));
+    bindAutoControls();
     document.getElementById("hp_theme").addEventListener("change", (e) => {
-        ensureSettings().theme = e.target.checked;
+        ensureSettings().theme = e.target.value;
         savePoints();
     });
     document.getElementById("hp_inject").addEventListener("change", (e) => {
@@ -1178,7 +1333,7 @@ function createPanel() {
     const wrapper = document.createElement("div");
     wrapper.id = "house_points_wrapper";
     wrapper.innerHTML = `
-        <button id="house_points_header">Баллы факультетов <small>2.0</small> <span id="hp_toggle">▾</span></button>
+        <button id="house_points_header">Баллы факультетов <small>2.3</small> <span id="hp_toggle">▾</span></button>
         <div id="house_points_panel"></div>
         <div id="house_points_controls">
             <button id="hp_reset">Сбросить баллы</button>
