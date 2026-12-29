@@ -1230,6 +1230,12 @@ const NAV = [
 ];
 
 function buildNav() {
+    // SillyTavern closes open panels on any mousedown that is not exactly on the icon, then the click reopens them.
+    // Stopping the mousedown on the whole button lets the same click close the panel.
+    document.querySelectorAll("#top-settings-holder .drawer-toggle:not([data-hp-toggle])").forEach((toggle) => {
+        toggle.dataset.hpToggle = "1";
+        ["mousedown", "touchstart"].forEach((type) => toggle.addEventListener(type, (e) => e.stopPropagation(), { passive: true }));
+    });
     for (const [id, name, hint, path] of NAV) {
         const toggle = document.querySelector(`#${id} .drawer-toggle`);
         if (!toggle || toggle.querySelector(".hp_nav")) continue;
@@ -1338,7 +1344,7 @@ function createPanel() {
     const wrapper = document.createElement("div");
     wrapper.id = "house_points_wrapper";
     wrapper.innerHTML = `
-        <button id="house_points_header">Баллы факультетов <small>3.1</small> <span id="hp_toggle">▾</span></button>
+        <button id="house_points_header">Баллы факультетов <small>3.2</small> <span id="hp_toggle">▾</span></button>
         <div id="house_points_panel"></div>
         <div id="house_points_controls">
             <button id="hp_reset">Сбросить баллы</button>
