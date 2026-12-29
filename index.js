@@ -984,7 +984,12 @@ function spellGrade(score) {
 
 // 0..100: how much of the line was covered and how little the wand strayed from it
 function scoreTrace(guide, stroke) {
-    const near = (a, list) => list.some((b) => Math.hypot(a.x - b.x, a.y - b.y) <= 17);
+    // full credit within 3 units of the line, nothing from 20 on: the further the wand strays, the less it counts
+    const credit = (a, list) => {
+        const distance = Math.min(...list.map((b) => Math.hypot(a.x - b.x, a.y - b.y)));
+        return Math.max(0, Math.min(1, (20 - distance) / 17));
+    };
+    const average = (points, list) => points.reduce((sum, p) => sum + credit(p, list), 0) / points.length;
     const line = [];
     for (let i = 1; i < stroke.length; i++) {
         const a = stroke[i - 1], b = stroke[i];
@@ -992,8 +997,8 @@ function scoreTrace(guide, stroke) {
         for (let k = 0; k < steps; k++) line.push({ x: a.x + ((b.x - a.x) * k) / steps, y: a.y + ((b.y - a.y) * k) / steps });
     }
     if (!line.length) return 0;
-    const covered = guide.filter((p) => near(p, line)).length / guide.length;
-    const precise = line.filter((p) => near(p, guide)).length / line.length;
+    const covered = average(guide, line);
+    const precise = average(line, guide);
     return covered + precise ? Math.round((200 * covered * precise) / (covered + precise)) : 0;
 }
 
@@ -1015,7 +1020,7 @@ function traceSpell([name, , path]) {
         const svg = modal.querySelector("#hp_trace");
         const guidePath = svg.querySelector(".hp_guide");
         const length = guidePath.getTotalLength();
-        const guide = Array.from({ length: 80 }, (_, i) => guidePath.getPointAtLength((length * i) / 79));
+        const guide = Array.from({ length: 240 }, (_, i) => guidePath.getPointAtLength((length * i) / 239));
         svg.querySelector(".hp_start").setAttribute("cx", guide[0].x);
         svg.querySelector(".hp_start").setAttribute("cy", guide[0].y);
 
@@ -1521,7 +1526,7 @@ function createPanel() {
     const wrapper = document.createElement("div");
     wrapper.id = "house_points_wrapper";
     wrapper.innerHTML = `
-        <button id="house_points_header">Баллы факультетов <small>4.1</small> <span id="hp_toggle">▾</span></button>
+        <button id="house_points_header">Баллы факультетов <small>4.2</small> <span id="hp_toggle">▾</span></button>
         <div id="house_points_panel"></div>
         <div id="house_points_controls">
             <button id="hp_reset">Сбросить баллы</button>
