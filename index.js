@@ -1254,6 +1254,9 @@ function applyTheme() {
     HOUSES.forEach((h) => root.classList.toggle(`hp_theme_${h}`, mode !== "off" && h === house));
     root.classList.toggle("hp_full", mode === "full" && !!house);
     buildNav();
+    // the full theme replaces the Custom CSS of the current ST theme; it comes back when switched off
+    const custom = document.getElementById("custom-style");
+    if (custom) custom.disabled = root.classList.contains("hp_full");
 }
 
 function renderPanel() {
@@ -1333,7 +1336,7 @@ function createPanel() {
     const wrapper = document.createElement("div");
     wrapper.id = "house_points_wrapper";
     wrapper.innerHTML = `
-        <button id="house_points_header">Баллы факультетов <small>2.3</small> <span id="hp_toggle">▾</span></button>
+        <button id="house_points_header">Баллы факультетов <small>3.0</small> <span id="hp_toggle">▾</span></button>
         <div id="house_points_panel"></div>
         <div id="house_points_controls">
             <button id="hp_reset">Сбросить баллы</button>
