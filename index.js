@@ -1105,6 +1105,96 @@ function onNpcSpell(messageId) {
     if (spell && luck !== undefined) window.toastr?.info(`${luck}%, ${spellGrade(luck)}`, `${message.name}: ${spell[0]}`);
 }
 
+// ---------- Era and starting points ----------
+
+// name, year of their first September at Hogwarts
+const GENERATIONS = [["Золотая троица", 1991], ["Мародёры", 1971], ["Том Реддл", 1938]];
+
+function generationStatus(year, start) {
+    const course = year - start + 1;
+    if (course < 1) return "ещё не поступили в Хогвартс";
+    if (course > 7) return "уже окончили Хогвартс";
+    return `учатся на ${course} курсе`;
+}
+
+function eraLines(year) {
+    const lines = GENERATIONS.map(([name, start]) => `${name}: ${generationStatus(year, start).replace("учатся", name === "Том Реддл" ? "учится" : "учатся")}`);
+    if (year === 1997) lines.push("В этом году Гарри, Рон и Гермиона не вернулись в Хогвартс");
+    return lines;
+}
+
+function openEraSelect() {
+    const current = getChatData().year;
+    const groups = GENERATIONS.map(([name, start]) => `<optgroup label="${name}">
+        ${[1, 2, 3, 4, 5, 6, 7].map((c) => `<option value="${start + c - 1}">${c} курс (${start + c - 1})</option>`).join("")}
+        <option value="${start - 3}">ещё не поступили (${start - 3})</option>
+        <option value="${start + 8}">выпустились (${start + 8})</option>
+    </optgroup>`).join("");
+    const modal = getModal();
+    modal.innerHTML = `
+        <div id="hp_quiz_box">
+            <div id="hp_quiz_title">Время действия</div>
+            <label>Кто и где сейчас<select id="hp_era_preset"><option value="">выбери момент</option>${groups}</select></label>
+            <label>Учебный год начинается в сентябре<input id="hp_era_year" type="number" min="1890" max="2100" value="${current ?? ""}" placeholder="например, 1996" /></label>
+            <div id="hp_quiz_question"></div>
+            <div class="hp_actions">
+                <button id="hp_era_save">Сохранить</button>
+                <button id="hp_era_none">Не указывать</button>
+                <button id="hp_quiz_cancel">Отмена</button>
+            </div>
+        </div>`;
+    const input = document.getElementById("hp_era_year");
+    const preview = () => {
+        const year = parseInt(input.value, 10);
+        document.getElementById("hp_quiz_question").innerHTML = year ? eraLines(year).join("<br>") : "";
+    };
+    preview();
+    input.addEventListener("input", preview);
+    document.getElementById("hp_era_preset").addEventListener("change", (e) => {
+        input.value = e.target.value;
+        preview();
+    });
+    const save = (year) => {
+        const data = getChatData();
+        data.year = year;
+        // "same course as the trio" follows the chosen year
+        if (data.courseMode === "trio") {
+            const course = year ? year - 1990 : TRIO_COURSE;
+            if (course >= 1 && course <= 7) data.course = course;
+            else data.courseMode = "custom";
+        }
+        savePoints();
+        closeQuizModal();
+    };
+    document.getElementById("hp_era_save").addEventListener("click", () => save(parseInt(input.value, 10) || null));
+    document.getElementById("hp_era_none").addEventListener("click", () => save(null));
+    document.getElementById("hp_quiz_cancel").addEventListener("click", closeQuizModal);
+}
+
+function setStartingPoints(random) {
+    const data = getChatData();
+    HOUSES.forEach((h) => { data.points[h] = random ? 5 * Math.floor(Math.random() * 31) : 0; });
+    data.lastAuto = null;
+    savePoints();
+}
+
+function openPointsStart() {
+    const modal = getModal();
+    modal.innerHTML = `
+        <div id="hp_quiz_box">
+            <div id="hp_quiz_title">С чего начнём год?</div>
+            <div id="hp_quiz_question">Баллы факультетов в этом чате. Нынешние баллы будут заменены.</div>
+            <div id="hp_quiz_options">
+                <button class="hp_quiz_opt" id="hp_points_zero">Начать с нуля</button>
+                <button class="hp_quiz_opt" id="hp_points_random">Год уже идёт: раздать случайно</button>
+            </div>
+            <button id="hp_quiz_cancel">Оставить как есть</button>
+        </div>`;
+    document.getElementById("hp_points_zero").addEventListener("click", () => { setStartingPoints(false); closeQuizModal(); });
+    document.getElementById("hp_points_random").addEventListener("click", () => { setStartingPoints(true); closeQuizModal(); });
+    document.getElementById("hp_quiz_cancel").addEventListener("click", closeQuizModal);
+}
+
 // ---------- Wand ----------
 
 const PROMPT_KEY = "house_points_tracker";
@@ -1277,7 +1367,8 @@ function updatePrompt() {
     const lines = [];
     if (settings.inject !== false) {
         if (data.assignedHouse) lines.push(`Факультет {{user}}: ${HOUSE_LABELS[data.assignedHouse]}.`);
-        lines.push(`Курс: ${data.course}.`);
+        lines.push(`Курс {{user}}: ${data.course}.`);
+        if (data.year) lines.push(`Время действия: ${data.year}/${data.year + 1} учебный год. ${eraLines(data.year).join(". ")}. Строго соблюдай это: не выводи в сцену учеников, которых в это время нет в Хогвартсе.`);
         const w = data.wand;
         const t = timetableStatus(data);
         lines.push(`Игровое время: ${formatTime(data.time)}. Сейчас по расписанию: ${t.now}. Дальше: ${t.next}.`);
@@ -1479,6 +1570,11 @@ function renderPanel() {
             <button data-shift="15">+15 мин</button><button data-shift="60">+1 ч</button><button data-shift="1440">+1 день</button>
         </div>
         ${autoControls()}
+        <div class="hp_line">
+            <span>${data.year ? `${data.year}/${data.year + 1} год` : "Эпоха не указана"}</span>
+            <button id="hp_era" title="Время действия">⏳</button>
+        </div>
+        <div class="hp_actions"><button id="hp_points_start">Стартовые баллы</button></div>
         <label class="hp_check"><input type="checkbox" id="hp_spells" ${ensureSettings().spells !== false ? "checked" : ""} /> Обводить заклинания</label>
         <div class="hp_actions"><button id="hp_practice">Потренироваться</button></div>
         <label class="hp_check">Тема</label>
@@ -1495,6 +1591,8 @@ function renderPanel() {
     document.getElementById("hp_timetable").addEventListener("click", openTimetable);
     panel.querySelectorAll("[data-shift]").forEach((b) => b.addEventListener("click", () => shiftTime(Number(b.dataset.shift))));
     bindAutoControls();
+    document.getElementById("hp_era").addEventListener("click", openEraSelect);
+    document.getElementById("hp_points_start").addEventListener("click", openPointsStart);
     document.getElementById("hp_spells").addEventListener("change", (e) => {
         ensureSettings().spells = e.target.checked;
         savePoints();
@@ -1526,7 +1624,7 @@ function createPanel() {
     const wrapper = document.createElement("div");
     wrapper.id = "house_points_wrapper";
     wrapper.innerHTML = `
-        <button id="house_points_header">Баллы факультетов <small>4.2</small> <span id="hp_toggle">▾</span></button>
+        <button id="house_points_header">Баллы факультетов <small>4.3</small> <span id="hp_toggle">▾</span></button>
         <div id="house_points_panel"></div>
         <div id="house_points_controls">
             <button id="hp_reset">Сбросить баллы</button>
@@ -1586,6 +1684,11 @@ function openManualSelect() {
 
 // ---------- Course / year selection ----------
 
+function trioCourse() {
+    const year = getChatData().year;
+    return year ? year - 1990 : TRIO_COURSE;
+}
+
 function openCourseSelect() {
     let modal = document.getElementById("hp_quiz_modal");
     if (!modal) {
@@ -1599,7 +1702,7 @@ function openCourseSelect() {
             <div id="hp_quiz_title">Курс обучения</div>
             <div id="hp_quiz_question">Выбери, какой курс идёт в этом чате:</div>
             <div id="hp_quiz_options">
-                <button class="hp_quiz_opt" id="hp_course_trio">Как у основной троицы (${TRIO_COURSE} курс)</button>
+                <button class="hp_quiz_opt" id="hp_course_trio">Как у золотой троицы (${trioCourse()} курс)</button>
                 <button class="hp_quiz_opt" id="hp_course_custom_toggle">Свой курс</button>
             </div>
             <div id="hp_course_custom_row" style="display:none;">
@@ -1610,9 +1713,10 @@ function openCourseSelect() {
         </div>
     `;
 
-    document.getElementById("hp_course_trio").addEventListener("click", () => {
+    if (trioCourse() < 1 || trioCourse() > 7) document.getElementById("hp_course_trio").remove();
+    document.getElementById("hp_course_trio")?.addEventListener("click", () => {
         const data = getChatData();
-        data.course = TRIO_COURSE;
+        data.course = trioCourse();
         data.courseMode = "trio";
         savePoints();
         closeQuizModal();
@@ -1731,10 +1835,10 @@ function revealHouse(house) {
         <div id="hp_quiz_box" style="border-color:${HOUSE_COLORS[house]}">
             <div id="hp_quiz_title">Решение Шляпы</div>
             <div id="hp_quiz_reveal">${HOUSE_REVEAL_TEXT[house]}</div>
-            <button id="hp_quiz_close">Закрыть</button>
+            <button id="hp_quiz_close">Дальше</button>
         </div>
     `;
-    document.getElementById("hp_quiz_close").addEventListener("click", closeQuizModal);
+    document.getElementById("hp_quiz_close").addEventListener("click", openPointsStart);
 }
 
 jQuery(async () => {
