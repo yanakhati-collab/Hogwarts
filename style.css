@@ -207,96 +207,21 @@ html.hp_theme_ravenclaw { --hpt-deep: #060a18; --hpt-main: #3f66b8; --hpt-acc: #
 html.hp_theme_hufflepuff { --hpt-deep: #141007; --hpt-main: #c99a1c; --hpt-acc: #f2c94c; --hpt-size: 100% 100%, 56px 96px, 56px 96px; --hpt-room: radial-gradient(ellipse 70% 50% at 50% 100%, rgba(255,190,60,.35), transparent 75%), radial-gradient(circle, transparent 24px, rgba(242,201,76,.10) 26px, transparent 28px), radial-gradient(circle at 0 0, transparent 24px, rgba(242,201,76,.07) 26px, transparent 28px); }
 
 
-/* ===== Full Hogwarts theme ===== */
-html.hp_full { --hpt-gold:#c9a65c; --hpt-ink:#f0e6cf; --topBarBlockSize:66px; }
-html.hp_full body { font-family:"Cormorant Garamond",Georgia,serif; font-weight:500; }
-html.hp_full #bg1, html.hp_full #bg_custom { background-color:var(--hpt-deep)!important; background-image:var(--hpt-room)!important; background-size:var(--hpt-size)!important; }
-html.hp_full * { scrollbar-width:thin; scrollbar-color:var(--hpt-main) transparent; }
-html.hp_full ::selection { background:var(--hpt-main); color:#fff; }
-
-/* floating candles under the top bar */
-html.hp_full body::after { content:""; position:fixed; left:0; right:0; top:var(--topBarBlockSize); height:38px; z-index:1; pointer-events:none;
- background-image:radial-gradient(ellipse 3px 6px at center,#fff6c4 40%,#ff9d2e 70%,transparent),linear-gradient(#e9dfc4,#a8997a),radial-gradient(circle,rgba(255,180,60,.35),transparent 70%);
- background-size:130px 14px,130px 16px,130px 30px; background-position:0 2px,0 15px,0 0; background-repeat:repeat-x;
- -webkit-mask:repeating-linear-gradient(90deg,transparent 0 63px,#000 63px 67px,transparent 67px 130px); mask:repeating-linear-gradient(90deg,transparent 0 62px,#000 62px 68px,transparent 68px 130px); animation:hpFloat 4s ease-in-out infinite alternate; }
-@keyframes hpFloat { to { translate:0 5px; } }
-
-html.hp_full #top-bar { height:var(--topBarBlockSize); background:linear-gradient(var(--hpt-deep),#0b0906)!important; border-bottom:3px double var(--hpt-gold)!important; }
-
-/* cards: framed pages with gilded corners, house pennants and a wax seal */
-html.hp_full #chat .mes { display:block; position:relative; margin:22px 8px 34px; padding:40px 30px 30px; border:1px solid var(--hpt-gold); border-radius:4px; overflow:visible;
- background-color:var(--hpt-deep)!important;
- background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2046%2046%27%20width%3D%2746%27%20height%3D%2746%27%3E%3Cg%20transform%3D%27%27%20fill%3D%27none%27%20stroke%3D%27%23c9a65c%27%20stroke-width%3D%271.4%27%20stroke-linecap%3D%27round%27%3E%3Cpath%20d%3D%27M2%2044V12Q2%202%2012%202H44M7%2034V14Q7%207%2014%207H34M7%2014c10%200%2014%206%2010%2010s-9-1-5-4%27/%3E%3Cpath%20d%3D%27M15%2015l3%207%207%203-7%203-3%207-3-7-7-3%207-3z%27%20transform%3D%27translate%289%209%29%20scale%28.6%29%27/%3E%3C/g%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2046%2046%27%20width%3D%2746%27%20height%3D%2746%27%3E%3Cg%20transform%3D%27translate%2846%200%29%20scale%28-1%201%29%27%20fill%3D%27none%27%20stroke%3D%27%23c9a65c%27%20stroke-width%3D%271.4%27%20stroke-linecap%3D%27round%27%3E%3Cpath%20d%3D%27M2%2044V12Q2%202%2012%202H44M7%2034V14Q7%207%2014%207H34M7%2014c10%200%2014%206%2010%2010s-9-1-5-4%27/%3E%3Cpath%20d%3D%27M15%2015l3%207%207%203-7%203-3%207-3-7-7-3%207-3z%27%20transform%3D%27translate%289%209%29%20scale%28.6%29%27/%3E%3C/g%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2046%2046%27%20width%3D%2746%27%20height%3D%2746%27%3E%3Cg%20transform%3D%27translate%280%2046%29%20scale%281%20-1%29%27%20fill%3D%27none%27%20stroke%3D%27%23c9a65c%27%20stroke-width%3D%271.4%27%20stroke-linecap%3D%27round%27%3E%3Cpath%20d%3D%27M2%2044V12Q2%202%2012%202H44M7%2034V14Q7%207%2014%207H34M7%2014c10%200%2014%206%2010%2010s-9-1-5-4%27/%3E%3Cpath%20d%3D%27M15%2015l3%207%207%203-7%203-3%207-3-7-7-3%207-3z%27%20transform%3D%27translate%289%209%29%20scale%28.6%29%27/%3E%3C/g%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2046%2046%27%20width%3D%2746%27%20height%3D%2746%27%3E%3Cg%20transform%3D%27translate%2846%2046%29%20scale%28-1%20-1%29%27%20fill%3D%27none%27%20stroke%3D%27%23c9a65c%27%20stroke-width%3D%271.4%27%20stroke-linecap%3D%27round%27%3E%3Cpath%20d%3D%27M2%2044V12Q2%202%2012%202H44M7%2034V14Q7%207%2014%207H34M7%2014c10%200%2014%206%2010%2010s-9-1-5-4%27/%3E%3Cpath%20d%3D%27M15%2015l3%207%207%203-7%203-3%207-3-7-7-3%207-3z%27%20transform%3D%27translate%289%209%29%20scale%28.6%29%27/%3E%3C/g%3E%3C/svg%3E"),linear-gradient(160deg,var(--SmartThemeBotMesBlurTintColor,transparent),transparent)!important;
- background-position:left 8px top 8px,right 8px top 8px,left 8px bottom 8px,right 8px bottom 8px,0 0!important;
- background-size:46px 46px,46px 46px,46px 46px,46px 46px,100% 100%!important;
- background-repeat:no-repeat!important;
- box-shadow:inset 0 0 0 5px rgba(0,0,0,.35),inset 0 0 0 6px rgba(201,166,92,.35),0 10px 26px rgba(0,0,0,.55); }
-html.hp_full #chat .mes::before { content:""; position:absolute; left:52px; right:52px; top:0; height:20px;
- background:radial-gradient(circle at 13px 0,var(--hpt-main) 12px,#c9a65c 13px,transparent 14px) 0 0/28px 16px repeat-x; }
-html.hp_full #chat .mes::after { content:var(--hpt-letter); position:absolute; left:50%; bottom:-19px; translate:-50% 0; width:38px; height:38px; border-radius:50%; display:grid; place-items:center;
- font:700 19px "Cormorant SC",serif; color:var(--hpt-ink); background:radial-gradient(circle at 35% 30%,var(--hpt-main),#1a0b08 120%); border:2px solid var(--hpt-gold); }
-
-/* big arched window portrait, text flows around it */
-html.hp_full #chat .mes .mesAvatarWrapper { float:left; width:150px; margin:0 22px 8px 0; text-align:center; }
-html.hp_full #chat .mes .avatar { width:150px; height:200px; margin:0 0 8px; overflow:hidden; border:4px solid var(--hpt-gold); border-radius:75px 75px 4px 4px; outline:1px solid var(--hpt-gold); outline-offset:4px; box-shadow:0 0 18px var(--hpt-main); }
-html.hp_full #chat .mes .avatar img { width:100%!important; height:100%!important; object-fit:cover; border-radius:0!important; border:0!important; box-shadow:none!important; }
-html.hp_full #chat .mes .mesIDDisplay, html.hp_full #chat .mes .mes_timer, html.hp_full #chat .mes .tokenCounterDisplay { font:13px "Marck Script",cursive; color:var(--hpt-gold); opacity:1; }
-html.hp_full #chat .mes .mesIDDisplay::before { content:"свиток "; }
-html.hp_full #chat .mes .mes_timer:not(:empty)::before { content:"⌛ "; }
-html.hp_full #chat .mes .tokenCounterDisplay:not(:empty)::before { content:"чернила: "; }
-html.hp_full #chat .mes .mes_block { display:block; overflow:visible; padding:0; }
-html.hp_full #chat .mes .ch_name { padding-bottom:20px; margin-bottom:10px; background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20220%2018%27%20width%3D%27220%27%20height%3D%2718%27%3E%3Cg%20fill%3D%27none%27%20stroke%3D%27%23c9a65c%27%20stroke-width%3D%271.4%27%20stroke-linecap%3D%27round%27%3E%3Cpath%20d%3D%27M2%209H86M134%209h84M88%209q10-9%2018%200M132%209q-10-9-18%200%27/%3E%3Cpath%20d%3D%27M110%202l2%205%205%202-5%202-2%205-2-5-5-2%205-2z%27%20fill%3D%27%23c9a65c%27/%3E%3C/g%3E%3C/svg%3E") left bottom no-repeat; border:0; flex-wrap:wrap; }
-html.hp_full #chat .mes .name_text { font:700 28px "Cormorant SC",serif; letter-spacing:.06em; color:var(--hpt-acc); text-shadow:0 0 12px var(--hpt-main); }
-html.hp_full #chat .mes .timestamp { font:italic 13px "Cormorant Garamond",serif; }
-
-/* voices in the text */
-html.hp_full #chat .mes .mes_text { overflow:visible; font-size:1.15em; line-height:1.55; color:var(--hpt-ink); }
-html.hp_full #chat .mes .mes_text q::before, html.hp_full #chat .mes .mes_text q::after { content:none; }
-html.hp_full #chat .mes .mes_text q { font-style:italic; color:var(--hpt-acc); border-bottom:1px solid var(--hpt-main); }
-html.hp_full #chat .mes .mes_text em { font:1.05em "Marck Script",cursive; color:#b9c6dc; }
-html.hp_full #chat .mes .mes_text strong { font-family:"Cormorant SC",serif; color:var(--hpt-acc); text-shadow:0 0 8px var(--hpt-main); }
-html.hp_full #chat .mes .mes_text blockquote { display:flow-root; margin:.8em 0; padding:.8em 1.1em; color:#3a2a18; background:linear-gradient(105deg,#eadcb6,#d8c493); border:0; border-radius:2px 14px 3px 10px; box-shadow:inset 0 0 22px rgba(110,70,20,.45); font-family:"Marck Script",cursive; }
-html.hp_full #chat .mes .mes_text hr { height:18px; border:0; background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20220%2018%27%20width%3D%27220%27%20height%3D%2718%27%3E%3Cg%20fill%3D%27none%27%20stroke%3D%27%23c9a65c%27%20stroke-width%3D%271.4%27%20stroke-linecap%3D%27round%27%3E%3Cpath%20d%3D%27M2%209H86M134%209h84M88%209q10-9%2018%200M132%209q-10-9-18%200%27/%3E%3Cpath%20d%3D%27M110%202l2%205%205%202-5%202-2%205-2-5-5-2%205-2z%27%20fill%3D%27%23c9a65c%27/%3E%3C/g%3E%3C/svg%3E") center no-repeat; }
-html.hp_full #chat .mes .mes_text code { border:1px solid var(--hpt-gold); background:rgba(0,0,0,.45); }
-
-html.hp_full #chat .mes .mes_button, html.hp_full #chat .mes .extraMesButtons>* { border:1px solid var(--SmartThemeBorderColor); border-radius:14px 14px 3px 3px; padding:5px 7px; opacity:.85; }
-html.hp_full #chat .mes .mes_button:hover { opacity:1; box-shadow:0 0 10px var(--hpt-acc); }
-
-/* writing desk, panels, controls */
-html.hp_full #send_form { border:2px solid var(--hpt-gold)!important; border-radius:22px 22px 6px 6px; background:linear-gradient(var(--hpt-deep),#0b0906)!important; box-shadow:0 0 0 4px rgba(0,0,0,.4),0 0 16px var(--hpt-main); }
-html.hp_full .drawer-content, html.hp_full .popup { border:3px double var(--hpt-gold)!important; border-radius:34px 34px 6px 6px; box-shadow:0 14px 40px rgba(0,0,0,.7); }
-html.hp_full .drawer-content h3, html.hp_full .drawer-content h4, html.hp_full .popup h3, html.hp_full .inline-drawer-header b { font-family:"Cormorant SC",serif; color:var(--hpt-acc); letter-spacing:.05em; }
-html.hp_full .inline-drawer-header { border-bottom:1px solid var(--hpt-gold); }
-html.hp_full .menu_button { border:1px solid var(--hpt-gold); border-radius:12px 3px; font-family:"Cormorant SC",serif; }
-html.hp_full .menu_button:hover { box-shadow:0 0 10px var(--hpt-main); }
-html.hp_full .text_pole, html.hp_full select, html.hp_full textarea { border-color:var(--SmartThemeBorderColor); border-radius:3px 10px; }
-html.hp_full input[type="checkbox"] { accent-color:var(--hpt-main); }
-html.hp_full #toast-container>div { color:#35230f!important; background:linear-gradient(105deg,#eadcb6,#d3bd88)!important; border-left:8px solid var(--hpt-main); border-radius:2px 12px 2px 12px; opacity:1; font-family:"Cormorant Garamond",serif; font-size:1.05em; }
-
-@media (max-width:700px) {
- html.hp_full #chat .mes { padding:34px 16px 28px; margin-inline:3px; }
- html.hp_full #chat .mes .mesAvatarWrapper { width:92px; margin-right:12px; }
- html.hp_full #chat .mes .avatar { width:92px; height:124px; border-radius:46px 46px 4px 4px; }
- html.hp_full #chat .mes .name_text { font-size:21px; }
-}
-@media (prefers-reduced-motion:reduce) { html.hp_full body::after { animation:none; } }
 /* ===== Hogwarts top bar ===== */
 .hp_nav { display: none; }
-html.hp_full .hp_nav { display: flex; flex-direction: column; align-items: center; gap: 1px; width: 100%; min-width: 0; line-height: 1.05; text-align: center; cursor: pointer; color: var(--hpt-acc); transition: filter .25s, transform .25s; }
-html.hp_full #top-settings-holder .drawer-icon { display: none !important; }
-html.hp_full #top-settings-holder .drawer::before, html.hp_full #top-settings-holder .drawer::after, html.hp_full #top-settings-holder .drawer-toggle::before, html.hp_full #top-settings-holder .drawer-toggle::after { content: none !important; }
-html.hp_full #top-settings-holder .drawer-toggle { width: 100%; height: auto !important; min-height: 52px; justify-content: center; }
-html.hp_full #top-settings-holder { height: auto !important; }
-html.hp_full #top-bar { min-height: 56px; }
-html.hp_full .hp_nav svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-html.hp_full .hp_nav b { font-family: "Cormorant SC", Georgia, serif; font-size: clamp(9px, 1.2vw, 14px); color: var(--SmartThemeBodyColor); }
-html.hp_full .hp_nav i { font-family: "Marck Script", cursive; font-style: normal; font-size: 12px; opacity: .75; }
+html.hp_names .hp_nav { display: flex; flex-direction: column; align-items: center; gap: 1px; width: 100%; min-width: 0; line-height: 1.05; text-align: center; cursor: pointer; color: var(--hpt-acc,#d8cdb8); transition: filter .25s, transform .25s; }
+html.hp_names #top-settings-holder .drawer-icon { display: none !important; }
+html.hp_names #top-settings-holder .drawer::before, html.hp_names #top-settings-holder .drawer::after, html.hp_names #top-settings-holder .drawer-toggle::before, html.hp_names #top-settings-holder .drawer-toggle::after { content: none !important; }
+html.hp_names #top-settings-holder .drawer-toggle { width: 100%; height: auto !important; min-height: 52px; justify-content: center; }
+html.hp_names #top-settings-holder { height: auto !important; }
+html.hp_names #top-bar { min-height: 56px; }
+html.hp_names .hp_nav svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+html.hp_names .hp_nav b { font-family: "Cormorant SC", Georgia, serif; font-size: clamp(9px, 1.2vw, 14px); color: var(--SmartThemeBodyColor); }
+html.hp_names .hp_nav i { font-family: "Marck Script", cursive; font-style: normal; font-size: 12px; opacity: .75; }
 /* Lumos on hover */
-html.hp_full .drawer-toggle:hover .hp_nav { transform: translateY(-2px); filter: drop-shadow(0 0 6px #fff3b0); }
-@media (max-width: 800px) { html.hp_full .hp_nav i { display: none; } html.hp_full .hp_nav b { font-size: 8px; } }
+html.hp_names .drawer-toggle:hover .hp_nav { transform: translateY(-2px); filter: drop-shadow(0 0 6px #fff3b0); }
+@media (max-width: 800px) { html.hp_names .hp_nav i { display: none; } html.hp_names .hp_nav b { font-size: 8px; } }
 
-html.hp_full #send_but::before { content:"\f72b"!important; }
-html.hp_full #send_but:hover { text-shadow:0 0 12px #fff3b0; }
 html.hp_theme_gryffindor { --hpt-letter:"Г"; }
 html.hp_theme_slytherin { --hpt-letter:"С"; }
 html.hp_theme_ravenclaw { --hpt-letter:"К"; }

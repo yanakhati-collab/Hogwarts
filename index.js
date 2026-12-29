@@ -1244,7 +1244,7 @@ function buildNav() {
 function themeMode() {
     const t = ensureSettings().theme;
     if (t === false || t === "off") return "off";
-    return t === "colors" ? "colors" : "full";
+    return "colors";
 }
 
 function applyTheme() {
@@ -1252,11 +1252,8 @@ function applyTheme() {
     const mode = themeMode();
     const root = document.documentElement;
     HOUSES.forEach((h) => root.classList.toggle(`hp_theme_${h}`, mode !== "off" && h === house));
-    root.classList.toggle("hp_full", mode === "full" && !!house);
+    root.classList.toggle("hp_names", !!ensureSettings().names);
     buildNav();
-    // the full theme replaces the Custom CSS of the current ST theme; it comes back when switched off
-    const custom = document.getElementById("custom-style");
-    if (custom) custom.disabled = root.classList.contains("hp_full");
 }
 
 function renderPanel() {
@@ -1303,8 +1300,9 @@ function renderPanel() {
         </div>
         ${autoControls()}
         <label class="hp_check">Тема</label>
-        <select id="hp_theme">${[["full", "Полная тема факультета"], ["colors", "Только цвета"], ["off", "Моя тема"]]
+        <select id="hp_theme">${[["colors", "Цвета факультета"], ["off", "Без перекраски"]]
             .map(([v, t]) => `<option value="${v}" ${themeMode() === v ? "selected" : ""}>${t}</option>`).join("")}</select>
+        <label class="hp_check"><input type="checkbox" id="hp_names" ${ensureSettings().names ? "checked" : ""} /> Хогвартские названия сверху</label>
         <label class="hp_check"><input type="checkbox" id="hp_inject" ${ensureSettings().inject !== false ? "checked" : ""} /> Бот знает факультет, палочку и расписание</label>
     `;
 
@@ -1315,6 +1313,10 @@ function renderPanel() {
     document.getElementById("hp_timetable").addEventListener("click", openTimetable);
     panel.querySelectorAll("[data-shift]").forEach((b) => b.addEventListener("click", () => shiftTime(Number(b.dataset.shift))));
     bindAutoControls();
+    document.getElementById("hp_names").addEventListener("change", (e) => {
+        ensureSettings().names = e.target.checked;
+        savePoints();
+    });
     document.getElementById("hp_theme").addEventListener("change", (e) => {
         ensureSettings().theme = e.target.value;
         savePoints();
@@ -1336,7 +1338,7 @@ function createPanel() {
     const wrapper = document.createElement("div");
     wrapper.id = "house_points_wrapper";
     wrapper.innerHTML = `
-        <button id="house_points_header">Баллы факультетов <small>3.0</small> <span id="hp_toggle">▾</span></button>
+        <button id="house_points_header">Баллы факультетов <small>3.1</small> <span id="hp_toggle">▾</span></button>
         <div id="house_points_panel"></div>
         <div id="house_points_controls">
             <button id="hp_reset">Сбросить баллы</button>
