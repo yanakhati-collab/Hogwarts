@@ -226,3 +226,10 @@ html.hp_theme_gryffindor { --hpt-letter:"Г"; }
 html.hp_theme_slytherin { --hpt-letter:"С"; }
 html.hp_theme_ravenclaw { --hpt-letter:"К"; }
 html.hp_theme_hufflepuff { --hpt-letter:"П"; }
+
+/* Spell tracing */
+#hp_trace { display: block; width: min(300px, 100%); margin: 0 auto 10px; touch-action: none; cursor: crosshair; background: rgba(0, 0, 0, 0.25); border-radius: 8px; }
+#hp_trace path, #hp_trace polyline { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+#hp_trace .hp_guide { stroke: rgba(236, 224, 196, 0.25); stroke-width: 18; }
+#hp_trace .hp_ink { stroke: var(--hp-brass); stroke-width: 6; filter: drop-shadow(0 0 4px var(--hp-brass)); }
+#hp_trace .hp_start { fill: #d9ceaa; }

@@ -931,6 +931,149 @@ function bindAutoControls() {
     });
 }
 
+// ---------- Spells: trace the wand movement ----------
+
+// name, how it is found in text, wand movement in a 300x300 field
+const SPELLS = [
+    ["Вингардиум Левиоса", "вингардиум(?:\\s+левиоса)?|wingardium", "M50 170C70 90 130 90 150 150L220 80L220 230"],
+    ["Экспекто Патронум", "экспекто(?:\\s+патронум)?|expecto", "M150 150C180 120 210 170 170 195C110 230 70 140 130 90C210 30 290 130 230 230"],
+    ["Экспеллиармус", "экспеллиармус|expelliarmus", "M50 90L250 90L90 220L250 220"],
+    ["Петрификус Тоталус", "петрификус(?:\\s+тоталус)?", "M60 60L240 60L60 240L240 240"],
+    ["Сектумсемпра", "сектумсемпра", "M50 60L250 130L60 170L250 250"],
+    ["Алохомора", "алохомора|alohomora", "M200 90C150 40 70 90 110 150C150 210 230 160 190 130L190 260"],
+    ["Ступефай", "ступефай|остолбеней|stupefy", "M90 60L200 140L110 160L220 250"],
+    ["Протего", "протего|protego", "M150 250L60 80Q150 30 240 80L150 250"],
+    ["Люмос", "люмос|lumos", "M80 220Q90 60 160 60Q230 60 220 130"],
+    ["Нокс", "нокс|nox", "M220 80Q210 240 140 240Q70 240 80 170"],
+    ["Акцио", "акцио|accio", "M240 70Q60 60 70 160Q80 250 190 210L150 180"],
+    ["Репаро", "репаро|reparo", "M90 250L90 60Q220 50 200 120Q180 170 90 160L230 250"],
+    ["Инсендио", "инсендио|incendio", "M60 240L110 80L150 180L190 80L240 240"],
+    ["Агуаменти", "агуаменти", "M40 160Q90 80 140 160T260 150"],
+    ["Риддикулус", "риддикулус", "M80 150A70 70 0 1 1 220 150A40 40 0 1 1 140 150"],
+];
+
+// A spell counts as cast when it is inside quotes or shouted with "!"
+function findSpell(text) {
+    const clean = String(text || "");
+    const quoted = (clean.match(/«[^»]*»|“[^”]*”|"[^"]*"/g) || []).join(" ");
+    return SPELLS.find(([, pattern]) => {
+        const word = `(?<![а-яёa-z])(?:${pattern})(?![а-яёa-z])`;
+        return new RegExp(word, "i").test(quoted) || new RegExp(`${word}[^.?\\n]{0,12}!`, "i").test(clean);
+    });
+}
+
+function spellGrade(score) {
+    if (score >= 90) return "блестяще: заклинание вышло сильнее обычного";
+    if (score >= 70) return "удачно: заклинание сработало как надо";
+    if (score >= 45) return "слабо: эффект неполный или короткий";
+    return "осечка: заклинание не вышло или сработало не так";
+}
+
+// 0..100: how much of the line was covered and how little the wand strayed from it
+function scoreTrace(guide, stroke) {
+    const near = (a, list) => list.some((b) => Math.hypot(a.x - b.x, a.y - b.y) <= 17);
+    const line = [];
+    for (let i = 1; i < stroke.length; i++) {
+        const a = stroke[i - 1], b = stroke[i];
+        const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 4));
+        for (let k = 0; k < steps; k++) line.push({ x: a.x + ((b.x - a.x) * k) / steps, y: a.y + ((b.y - a.y) * k) / steps });
+    }
+    if (!line.length) return 0;
+    const covered = guide.filter((p) => near(p, line)).length / guide.length;
+    const precise = line.filter((p) => near(p, guide)).length / line.length;
+    return covered + precise ? Math.round((200 * covered * precise) / (covered + precise)) : 0;
+}
+
+// Opens the tracing window; resolves with the score, or null if skipped
+function traceSpell([name, , path]) {
+    return new Promise((resolve) => {
+        const modal = getModal();
+        modal.innerHTML = `
+            <div id="hp_quiz_box">
+                <div id="hp_quiz_title">${name}!</div>
+                <div id="hp_quiz_question">Веди палочкой от светлой точки по контуру, не отрывая.</div>
+                <svg id="hp_trace" viewBox="0 0 300 300">
+                    <path class="hp_guide" d="${path}"/><circle class="hp_start" r="10"/><polyline class="hp_ink" points=""/>
+                </svg>
+                <div id="hp_quiz_reveal"></div>
+                <div class="hp_actions"><button id="hp_spell_done">Пропустить</button></div>
+            </div>`;
+        const svg = modal.querySelector("#hp_trace");
+        const guidePath = svg.querySelector(".hp_guide");
+        const length = guidePath.getTotalLength();
+        const guide = Array.from({ length: 80 }, (_, i) => guidePath.getPointAtLength((length * i) / 79));
+        svg.querySelector(".hp_start").setAttribute("cx", guide[0].x);
+        svg.querySelector(".hp_start").setAttribute("cy", guide[0].y);
+
+        let stroke = null;
+        let score = null;
+        const point = (e) => new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+        const draw = () => svg.querySelector(".hp_ink").setAttribute("points", stroke.map((p) => `${p.x},${p.y}`).join(" "));
+        svg.addEventListener("pointerdown", (e) => {
+            if (score !== null) return;
+            svg.setPointerCapture(e.pointerId);
+            stroke = [point(e)];
+        });
+        svg.addEventListener("pointermove", (e) => {
+            if (!stroke || score !== null) return;
+            stroke.push(point(e));
+            draw();
+        });
+        svg.addEventListener("pointerup", () => {
+            if (!stroke || score !== null) return;
+            if (stroke.length < 5) { stroke = null; return; } // an accidental tap, try again
+            score = scoreTrace(guide, stroke);
+            modal.querySelector("#hp_quiz_reveal").textContent = `${score}%, ${spellGrade(score)}`;
+            modal.querySelector("#hp_spell_done").textContent = "Дальше";
+        });
+        // if anything else replaces or closes the window, do not leave the reply waiting
+        const watcher = new MutationObserver(() => {
+            if (svg.isConnected) return;
+            watcher.disconnect();
+            resolve(score);
+        });
+        watcher.observe(document.body, { childList: true, subtree: true });
+        modal.querySelector("#hp_spell_done").addEventListener("click", closeQuizModal);
+    });
+}
+
+function setSpellPrompt() {
+    const data = getChatData();
+    const lines = [];
+    if (ensureSettings().spells !== false) {
+        if (data.spell) lines.push(`{{user}} колдует «${data.spell.name}», точность ${data.spell.score}%, ${spellGrade(data.spell.score)}. Опиши результат именно так, не называя цифр.`);
+        data.luck ??= Math.floor(Math.random() * 101);
+        lines.push(`Если другой персонаж колдует в этом ответе, его удача ${data.luck}%, ${spellGrade(data.luck)}. Цифры в тексте не называй.`);
+    }
+    getContext().setExtensionPrompt("hp_spell", lines.join("\n"), 1, 1);
+}
+
+// SillyTavern waits for this before asking the model, so the result gets into the same request
+async function onUserSpell(messageId) {
+    const data = getChatData();
+    data.spell = null;
+    const spell = ensureSettings().spells !== false && findSpell(getContext().chat[messageId]?.mes);
+    if (spell) {
+        const score = await traceSpell(spell);
+        if (score !== null) data.spell = { name: spell[0], score };
+    }
+    setSpellPrompt();
+}
+
+function onGenerationStarted(type, params, dryRun) {
+    if (dryRun) return;
+    getChatData().luck = Math.floor(Math.random() * 101);
+    setSpellPrompt();
+}
+
+function onNpcSpell(messageId) {
+    const message = getContext().chat[messageId];
+    if (!message || message.is_user || messageId === 0 || ensureSettings().spells === false) return;
+    const spell = findSpell(message.mes);
+    const luck = getChatData().luck;
+    if (spell && luck !== undefined) window.toastr?.info(`${luck}%, ${spellGrade(luck)}`, `${message.name}: ${spell[0]}`);
+}
+
 // ---------- Wand ----------
 
 const PROMPT_KEY = "house_points_tracker";
@@ -1305,6 +1448,8 @@ function renderPanel() {
             <button data-shift="15">+15 мин</button><button data-shift="60">+1 ч</button><button data-shift="1440">+1 день</button>
         </div>
         ${autoControls()}
+        <label class="hp_check"><input type="checkbox" id="hp_spells" ${ensureSettings().spells !== false ? "checked" : ""} /> Обводить заклинания</label>
+        <div class="hp_actions"><button id="hp_practice">Потренироваться</button></div>
         <label class="hp_check">Тема</label>
         <select id="hp_theme">${[["colors", "Цвета факультета"], ["off", "Без перекраски"]]
             .map(([v, t]) => `<option value="${v}" ${themeMode() === v ? "selected" : ""}>${t}</option>`).join("")}</select>
@@ -1319,6 +1464,12 @@ function renderPanel() {
     document.getElementById("hp_timetable").addEventListener("click", openTimetable);
     panel.querySelectorAll("[data-shift]").forEach((b) => b.addEventListener("click", () => shiftTime(Number(b.dataset.shift))));
     bindAutoControls();
+    document.getElementById("hp_spells").addEventListener("change", (e) => {
+        ensureSettings().spells = e.target.checked;
+        savePoints();
+        setSpellPrompt();
+    });
+    document.getElementById("hp_practice").addEventListener("click", () => traceSpell(SPELLS[Math.floor(Math.random() * SPELLS.length)]));
     document.getElementById("hp_names").addEventListener("change", (e) => {
         ensureSettings().names = e.target.checked;
         savePoints();
@@ -1344,7 +1495,7 @@ function createPanel() {
     const wrapper = document.createElement("div");
     wrapper.id = "house_points_wrapper";
     wrapper.innerHTML = `
-        <button id="house_points_header">Баллы факультетов <small>3.2</small> <span id="hp_toggle">▾</span></button>
+        <button id="house_points_header">Баллы факультетов <small>4.0</small> <span id="hp_toggle">▾</span></button>
         <div id="house_points_panel"></div>
         <div id="house_points_controls">
             <button id="hp_reset">Сбросить баллы</button>
@@ -1564,6 +1715,9 @@ jQuery(async () => {
         onMessageRendered(messageId);
     });
 
+    eventSource.on(event_types.MESSAGE_SENT, onUserSpell);
+    eventSource.on(event_types.GENERATION_STARTED, onGenerationStarted);
+    eventSource.on(event_types.CHARACTER_MESSAGE_RENDERED, onNpcSpell);
     eventSource.on(event_types.CHAT_CHANGED, () => {
         renderPanel();
         maybeAutoStartQuiz();
