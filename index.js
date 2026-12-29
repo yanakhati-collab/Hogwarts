@@ -799,6 +799,20 @@ function onMessageRendered(messageId) {
         // tags the bot already wrote win over the model's guess
         setTimeout(() => analyze(messageId, { time: newTime === null, points: !found }), 0);
     }
+    if (!found && !ensureSettings().auto && messageId > 0 && !message.extra?.hp_analyzed) {
+        const points = pointsFromText(withoutTime, data.assignedHouse);
+        const entries = Object.entries(points);
+        if (entries.length) {
+            if (data.lastAuto?.id === messageId) revertAuto(data); // swipe
+            entries.forEach(([h, v]) => { data.points[h] += v; });
+            data.lastAuto = { id: messageId, minutes: 0, points };
+            message.extra ??= {};
+            message.extra.hp_analyzed = true;
+            getContext().saveChat();
+            savePoints();
+            window.toastr?.info(entries.map(([h, v]) => `${v > 0 ? "+" : ""}${v} ${HOUSE_LABELS[h]}`).join(", "), "Баллы факультетов");
+        }
+    }
     if (!found && newTime === null) return;
 
     message.mes = cleaned;
@@ -1008,6 +1022,28 @@ function knownSpell(text) {
     });
 }
 
+// what goes wrong when the result is bad
+const MISHAPS = {
+    spell: {
+        weak: ["эффект вышел кривым и задел не ту вещь", "заклинание сработало наполовину и быстро сошло на нет", "палочка выплюнула искры и дала побочный эффект"],
+        fail: ["заклинание отрикошетило в самого колдующего", "вышел обратный эффект", "раздался хлопок, и пострадало то, что рядом", "чары ударили в постороннего человека"],
+    },
+    potion: {
+        weak: ["цвет и запах не те, зелье действует с неприятным побочным эффектом", "зелье вышло слишком слабым и действует странно"],
+        fail: ["котёл взрывается и обдаёт всё вокруг", "котёл плавится, по классу идёт едкий дым", "зелье действует совсем не так, как должно, и это опасно для того, кто его выпьет"],
+    },
+    herb: {
+        weak: ["мандрагора вырывается и кусается", "от писка у всех звенит в ушах"],
+        fail: ["мандрагора орёт так, что кто-то рядом падает в обморок", "горшок разбит, земля везде, мандрагора удирает"],
+    },
+};
+
+function mishap(kind, score) {
+    if (score >= 70) return "";
+    const list = MISHAPS[kind][score >= 45 ? "weak" : "fail"];
+    return `Обязательное негативное последствие, покажи его в сцене: ${list[Math.floor(Math.random() * list.length)]}.`;
+}
+
 function spellGrade(score) {
     if (score >= 90) return "блестяще: заклинание вышло сильнее обычного";
     if (score >= 70) return "удачно: заклинание сработало как надо";
@@ -1105,9 +1141,10 @@ function setSpellPrompt() {
     const data = getChatData();
     const lines = [];
     if (ensureSettings().spells !== false) {
-        if (data.spell) lines.push(`{{user}} колдует «${data.spell.name}», точность ${data.spell.score}%, ${spellGrade(data.spell.score)}. Опиши результат именно так, не называя цифр.`);
+        if (data.spell?.text) lines.push(data.spell.text);
+        else if (data.spell) lines.push(`{{user}} колдует «${data.spell.name}», точность ${data.spell.score}%, ${spellGrade(data.spell.score)}. ${data.spell.mishap ?? ""} Опиши результат именно так, не называя цифр.`);
         data.luck ??= Math.floor(Math.random() * 101);
-        lines.push(`Если другой персонаж колдует в этом ответе, его удача ${data.luck}%, ${spellGrade(data.luck)}. Цифры в тексте не называй.`);
+        lines.push(`Если другой персонаж колдует в этом ответе, его удача ${data.luck}%, ${spellGrade(data.luck)}.${data.luck < 45 ? " У него должна случиться неприятная осечка." : ""} Цифры в тексте не называй.`);
     }
     getContext().setExtensionPrompt("hp_spell", lines.join("\n"), 1, 1);
 }
@@ -1124,7 +1161,10 @@ async function onUserSpell(messageId) {
     const spell = ensureSettings().spells !== false && findSpell(getContext().chat[messageId]?.mes);
     if (spell) {
         const score = await traceSpell(spell);
-        if (score !== null) data.spell = { name: spell[0], score };
+        if (score !== null) data.spell = { name: spell[0], score, mishap: mishap("spell", score) };
+    } else if (ensureSettings().spells !== false) {
+        const game = findGame(getContext().chat[messageId]?.mes);
+        if (game) data.spell = await playGame(game);
     }
     setSpellPrompt();
 }
@@ -1238,6 +1278,186 @@ function openPointsStart() {
     document.getElementById("hp_points_zero").addEventListener("click", () => { setStartingPoints(false); closeQuizModal(); });
     document.getElementById("hp_points_random").addEventListener("click", () => { setStartingPoints(true); closeQuizModal(); });
     document.getElementById("hp_quiz_cancel").addEventListener("click", closeQuizModal);
+}
+
+// ---------- Class mini-games: potions and herbology ----------
+
+const INGREDIENTS = { "Слизни": "🐌", "Иглы": "🪡", "Паслён": "🫐", "Жабья икра": "🐸", "Лунный камень": "💎", "Перья": "🪶", "Грибы": "🍄", "Крылья мыши": "🦇" };
+const RECIPES = [
+    ["Зелье от фурункулов", "фурункул", { "Слизни": 3, "Иглы": 2 }],
+    ["Напиток живой смерти", "живой смерти", { "Паслён": 3, "Грибы": 2 }],
+    ["Амортенция", "амортенц|приворотн", { "Лунный камень": 3, "Перья": 2 }],
+    ["Оборотное зелье", "оборотн", { "Крылья мыши": 2, "Паслён": 2, "Слизни": 1 }],
+    ["Умиротворяющий бальзам", "умиротвор|бальзам", { "Лунный камень": 2, "Жабья икра": 3 }],
+];
+
+// Common window for a game; setup gets the stage and a done(score) callback and returns a cleanup function
+function openGame(title, hint, seconds, setup) {
+    return new Promise((resolve) => {
+        const modal = getModal();
+        modal.innerHTML = `
+            <div id="hp_quiz_box">
+                <div id="hp_quiz_title">${title}</div>
+                <div id="hp_quiz_question">${hint}</div>
+                <div class="hp_timer"><i></i></div>
+                <div class="hp_stage"></div>
+                <div id="hp_quiz_reveal"></div>
+                <div class="hp_actions"><button id="hp_spell_done">Пропустить</button></div>
+            </div>`;
+        const stage = modal.querySelector(".hp_stage");
+        const bar = modal.querySelector(".hp_timer i");
+        bar.style.animationDuration = `${seconds}s`;
+        let score = null;
+        let stop = () => {};
+        const done = (value) => {
+            if (score !== null) return;
+            score = Math.max(0, Math.min(100, Math.round(value)));
+            stop();
+            bar.style.animationPlayState = "paused";
+            modal.querySelector("#hp_quiz_reveal").textContent = `${score}%, ${gameGrade(score)}`;
+            modal.querySelector("#hp_spell_done").textContent = "Дальше";
+        };
+        stop = setup(stage, done);
+        const watcher = new MutationObserver(() => {
+            if (stage.isConnected) return;
+            watcher.disconnect();
+            stop();
+            resolve(score);
+        });
+        watcher.observe(document.body, { childList: true, subtree: true });
+        modal.querySelector("#hp_spell_done").addEventListener("click", closeQuizModal);
+    });
+}
+
+function gameGrade(score) {
+    if (score >= 90) return "превосходно";
+    if (score >= 70) return "хорошо";
+    if (score >= 45) return "посредственно, с изъяном";
+    return "провал";
+}
+
+function potionGame([name, , need]) {
+    const got = Object.fromEntries(Object.keys(need).map((k) => [k, 0]));
+    const total = Object.values(need).reduce((a, b) => a + b, 0);
+    return openGame(name, "Двигай котёл и лови только то, что в рецепте. Успей за 25 секунд.", 25, (stage, done) => {
+        stage.innerHTML = `<div class="hp_recipe"></div><div class="hp_field"><div class="hp_cauldron hp_img_pot"></div></div>`;
+        const field = stage.querySelector(".hp_field");
+        const pot = stage.querySelector(".hp_cauldron");
+        const list = () => {
+            stage.querySelector(".hp_recipe").textContent = Object.entries(need).map(([k, n]) => `${INGREDIENTS[k]} ${k} ${got[k]}/${n}`).join("   ");
+        };
+        list();
+        let x = 0.5, items = [], mistakes = 0, frame = 0, last = performance.now(), spawn = 0;
+        const started = last;
+        const move = (e) => {
+            const box = field.getBoundingClientRect();
+            x = Math.max(0.1, Math.min(0.9, (e.clientX - box.left) / box.width));
+            pot.style.left = `${x * 100}%`;
+        };
+        field.addEventListener("pointermove", move);
+        field.addEventListener("pointerdown", move);
+        const finish = () => done(((total - Object.entries(need).reduce((a, [k, n]) => a + n - got[k], 0)) / total) * 100 - mistakes * 12);
+        const tick = (now) => {
+            const dt = Math.min(0.05, (now - last) / 1000);
+            last = now;
+            spawn -= dt;
+            if (spawn <= 0) {
+                spawn = 0.6;
+                // missing ingredients fall more often than junk
+                const wanted = Object.keys(need).filter((k) => got[k] < need[k]);
+                const pool = Math.random() < 0.55 ? wanted : Object.keys(INGREDIENTS);
+                const kind = pool[Math.floor(Math.random() * pool.length)];
+                const el = document.createElement("span");
+                el.className = "hp_item";
+                el.textContent = INGREDIENTS[kind];
+                const item = { kind, el, x: 0.1 + Math.random() * 0.8, y: 0 };
+                el.style.left = `${item.x * 100}%`;
+                field.appendChild(el);
+                items.push(item);
+            }
+            items = items.filter((item) => {
+                const before = item.y;
+                item.y += dt * 0.5;
+                item.el.style.top = `${item.y * 100}%`;
+                if (before < 0.76 && item.y >= 0.76 && Math.abs(item.x - x) < 0.13) {
+                    if (item.kind in need && got[item.kind] < need[item.kind]) got[item.kind]++;
+                    else mistakes++;
+                    list();
+                    item.el.remove();
+                    return false;
+                }
+                if (item.y > 0.95) item.el.remove();
+                return item.y <= 0.95;
+            });
+            if (Object.keys(need).every((k) => got[k] >= need[k]) || now - started > 25000) return finish();
+            frame = requestAnimationFrame(tick);
+        };
+        frame = requestAnimationFrame(tick);
+        return () => cancelAnimationFrame(frame);
+    });
+}
+
+function mandrakeGame() {
+    return openGame("Мандрагора", "Зажми листья и тяни вверх ровно. Дёрнешь резко, она заорёт. На всё 10 секунд.", 10, (stage, done) => {
+        stage.innerHTML = `
+            <div class="hp_meter"><i></i></div>
+            <div class="hp_bed"><div class="hp_tray hp_img_tray"></div><div class="hp_plant hp_img_calm"></div><div class="hp_tray hp_front hp_img_tray"></div></div>`;
+        const bed = stage.querySelector(".hp_bed");
+        const plant = stage.querySelector(".hp_plant");
+        const meter = stage.querySelector(".hp_meter i");
+        let pulled = 0, noise = 0, held = null;
+        const rim = bed.clientWidth * (251 / 760) * 0.72; // height of the planter's front wall
+        plant.style.bottom = `${rim - 130}px`;
+        const show = () => {
+            plant.style.transform = `translateY(${-pulled}px)`;
+            meter.style.width = `${Math.min(100, noise)}%`;
+            plant.classList.toggle("hp_angry", noise > 50);
+            plant.classList.toggle("hp_img_scream", noise > 50);
+            plant.classList.toggle("hp_img_calm", noise <= 50);
+        };
+        bed.addEventListener("pointerdown", (e) => {
+            bed.setPointerCapture(e.pointerId);
+            held = { y: e.clientY, time: performance.now() };
+        });
+        bed.addEventListener("pointermove", (e) => {
+            if (!held) return;
+            const now = performance.now();
+            if (now - held.time < 60) return;
+            const up = held.y - e.clientY;
+            const speed = (up / (now - held.time)) * 1000; // px per second
+            held = { y: e.clientY, time: now };
+            if (up <= 0) return;
+            if (speed > 70) noise += (speed - 70) * 0.12;
+            pulled = Math.min(140, pulled + up);
+            show();
+            if (noise >= 100) done(0);
+            else if (pulled >= 140) done(100 - noise);
+        });
+        const release = () => { held = null; };
+        bed.addEventListener("pointerup", release);
+        bed.addEventListener("pointercancel", release);
+        const limit = setTimeout(() => done((pulled / 140) * 40), 10000);
+        return () => clearTimeout(limit);
+    });
+}
+
+// Which class game a message asks for, if any
+function findGame(text) {
+    const t = String(text || "").toLowerCase();
+    const acts = (verbs, thing) => t.split(/[.!?\n]+/).some((part) => verbs.test(part) && thing.test(part));
+    if (acts(/выдерг|выдерн|тян|тащ|пересажив|вытаск|вытащ|хвата/, /мандрагор/)) return { kind: "herb" };
+    if (acts(/варю|варить|сварить|сварю|начина|приступ|бросаю|кидаю|добавля|помешива|готовлю/, /зель|котёл|котел|котл|бальзам|амортенц|напиток/)) {
+        return { kind: "potion", recipe: RECIPES.find(([, p]) => new RegExp(p).test(t)) || RECIPES[Math.floor(Math.random() * RECIPES.length)] };
+    }
+    return null;
+}
+
+async function playGame(game) {
+    const potion = game.kind === "potion";
+    const score = await (potion ? potionGame(game.recipe) : mandrakeGame());
+    if (score === null) return null;
+    const what = potion ? `варит «${game.recipe[0]}»` : "выдёргивает мандрагору";
+    return { score, text: `{{user}} ${what}: результат ${score}%, ${gameGrade(score)}. ${mishap(game.kind, score)} Опиши исход именно так, не называя цифр.` };
 }
 
 // ---------- Wand ----------
@@ -1417,6 +1637,7 @@ function updatePrompt() {
         const w = data.wand;
         const t = timetableStatus(data);
         lines.push(`Игровое время: ${formatTime(data.time)}. Сейчас по расписанию: ${t.now}. Дальше: ${t.next}.`);
+        lines.push("Когда преподаватель или староста начисляет или снимает баллы факультета, обязательно добавь в конце ответа тег: [GRYFFINDOR +10], [SLYTHERIN -5], [RAVENCLAW +10] или [HUFFLEPUFF +5].");
         lines.push("Если в сцене прошло заметно много времени, добавь в конце ответа тег с новым временем в формате [TIME Вт 14:30].");
         if (w) lines.push(`Палочка {{user}}: ${w.wood}, ${w.core}, ${w.length} дюймов, ${w.flex}. Особенность: ${w.trait}.`);
     }
@@ -1521,6 +1742,26 @@ function openTimetable() {
         document.getElementById("hp_t_list").value = defaultSchedule(getChatData().course);
     });
     document.getElementById("hp_quiz_cancel").addEventListener("click", closeQuizModal);
+}
+
+// ---------- Points written in plain words ----------
+
+const NUMBER_WORDS = { "пять": 5, "десять": 10, "пятнадцать": 15, "двадцать": 20, "тридцать": 30, "сорок": 40, "пятьдесят": 50 };
+
+// "Десять очков Гриффиндору!", "минус 5 баллов со Слизерина"; used when the bot wrote no tag
+function pointsFromText(text, ownHouse) {
+    const stems = { gryffindor: "гриффиндор", slytherin: "слизерин", ravenclaw: "когтевр", hufflepuff: "пуффенд" };
+    const found = {};
+    for (const sentence of String(text || "").toLowerCase().split(/[.!?…\n]+/)) {
+        const m = sentence.match(new RegExp(`(\\d{1,3}|${Object.keys(NUMBER_WORDS).join("|")})\\s+(?:очк|балл)`));
+        if (!m || /если|мог бы|могла бы/.test(sentence)) continue;
+        const house = HOUSES.find((h) => sentence.includes(stems[h])) || (/ваш\S* факультет|тво\S+ факультет/.test(sentence) ? ownHouse : null);
+        if (!house) continue;
+        const minus = /снима|сниму|снят|минус|вычит|вычт|лиша|теря|штраф/.test(sentence);
+        const value = Number(m[1]) || NUMBER_WORDS[m[1]];
+        found[house] = (found[house] || 0) + (minus ? -value : value);
+    }
+    return found;
 }
 
 // ---------- Panel ----------
@@ -1634,10 +1875,11 @@ function renderPanel() {
             <button id="hp_era" title="Время действия">⏳</button>
         </div>
         <div class="hp_actions"><button id="hp_points_start">Стартовые баллы</button></div>
-        <label class="hp_check"><input type="checkbox" id="hp_spells" ${ensureSettings().spells !== false ? "checked" : ""} /> Обводить заклинания</label>
+        <label class="hp_check"><input type="checkbox" id="hp_spells" ${ensureSettings().spells !== false ? "checked" : ""} /> Мини-игры: чары, зелья, травы</label>
+        <div class="hp_actions"><button data-game="potion">🧪 Сварить зелье</button><button data-game="herb">🌿 Мандрагора</button></div>
         <select id="hp_cast_name">${SPELLS.map(([n], i) => `<option value="${i}">${n}</option>`).join("")}</select>
         <div class="hp_actions"><button id="hp_cast">Колдовать</button><button id="hp_practice">Потренироваться</button></div>
-        ${data.spell?.pending ? `<div class="hp_status">${data.spell.name}: ${data.spell.score}%. Теперь отправь сообщение.</div>` : ""}
+        ${data.spell?.pending ? `<div class="hp_status">${data.spell.name || "Урок"}: ${data.spell.score}%. Теперь отправь сообщение.</div>` : ""}
         <label class="hp_check">Тема</label>
         <select id="hp_theme">${[["colors", "Цвета факультета"], ["off", "Без перекраски"]]
             .map(([v, t]) => `<option value="${v}" ${themeMode() === v ? "selected" : ""}>${t}</option>`).join("")}</select>
@@ -1663,10 +1905,18 @@ function renderPanel() {
         const spell = SPELLS[document.getElementById("hp_cast_name").value];
         const score = await traceSpell(spell);
         if (score === null) return;
-        getChatData().spell = { name: spell[0], score, pending: true };
+        getChatData().spell = { name: spell[0], score, mishap: mishap("spell", score), pending: true };
         setSpellPrompt();
         savePoints();
     });
+    panel.querySelectorAll("[data-game]").forEach((button) => button.addEventListener("click", async () => {
+        const recipe = RECIPES[Math.floor(Math.random() * RECIPES.length)];
+        const result = await playGame({ kind: button.dataset.game, recipe });
+        if (!result) return;
+        getChatData().spell = { ...result, pending: true };
+        setSpellPrompt();
+        savePoints();
+    }));
     document.getElementById("hp_practice").addEventListener("click", () => traceSpell(SPELLS[Math.floor(Math.random() * SPELLS.length)]));
     document.getElementById("hp_names").addEventListener("change", (e) => {
         ensureSettings().names = e.target.checked;
@@ -1693,7 +1943,7 @@ function createPanel() {
     const wrapper = document.createElement("div");
     wrapper.id = "house_points_wrapper";
     wrapper.innerHTML = `
-        <button id="house_points_header">Баллы факультетов <small>4.7</small> <span id="hp_toggle">▾</span></button>
+        <button id="house_points_header">Баллы факультетов <small>6.1</small> <span id="hp_toggle">▾</span></button>
         <div id="house_points_panel"></div>
         <div id="house_points_controls">
             <button id="hp_reset">Сбросить баллы</button>
