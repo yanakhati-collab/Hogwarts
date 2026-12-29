@@ -695,6 +695,10 @@ function shuffle(list) {
     return a;
 }
 
+function randomInt(min, max) {
+    return min + Math.floor(Math.random() * (max - min + 1));
+}
+
 function emptyScore() {
     return { gryffindor: 0, slytherin: 0, ravenclaw: 0, hufflepuff: 0 };
 }
@@ -747,6 +751,9 @@ function getChatData() {
     chat.time ??= 8 * 60; // Monday 08:00
     chat.step ??= 10;
     chat.schedule ??= null;
+    chat.pendingEvent ??= null;
+    chat.eventsCounter ??= 0;
+    chat.eventsNext ??= randomInt(6, 16);
     return chat;
 }
 
@@ -792,6 +799,29 @@ function onMessageRendered(messageId) {
     } else if (!ensureSettings().auto && messageId > 0 && data.lastTick !== messageId) {
         data.lastTick = messageId; // swipes keep the same id, so time does not jump
         shiftTime(data.step);
+    }
+
+    if (data.pendingEvent && messageId > 0 && data.lastEventClearId !== messageId) {
+        data.lastEventClearId = messageId;
+        data.pendingEvent = null;
+        updatePrompt();
+        savePoints();
+    }
+
+    if (ensureSettings().eventsAuto && messageId > 0 && data.lastEventCountId !== messageId) {
+        data.lastEventCountId = messageId;
+        if (!data.pendingEvent) {
+            data.eventsCounter += 1;
+            if (data.eventsCounter >= data.eventsNext) {
+                const roll = rollEvent(data);
+                data.pendingEvent = roll.text;
+                data.eventsCounter = 0;
+                data.eventsNext = randomInt(6, 16);
+                updatePrompt();
+                window.toastr?.info(roll.text, roll.canon ? "Ивент (канон)" : "Ивент");
+            }
+            savePoints();
+        }
     }
 
     const { cleaned, found } = stripAndApplyTags(withoutTime);
@@ -1188,6 +1218,96 @@ function onNpcSpell(messageId) {
 // name, year of their first September at Hogwarts
 const GENERATIONS = [["Золотая троица", 1991], ["Мародёры", 1971], ["Том Реддл", 1938]];
 
+// Keyed by course (1-7), only offered when the era lines up with the golden trio's timeline
+const CANON_EVENTS = {
+    1: [
+        "Тролль пробирается в замок на Хэллоуин и оказывается в женском туалете.",
+        "Квиррелл необычно нервничает у коридора третьего этажа, где держат трёхголового пса.",
+        "На первом же матче по квиддичу метлу ловца необъяснимо начинает трясти.",
+    ],
+    2: [
+        "На стене коридора кровью написано предупреждение: Тайная комната открыта снова.",
+        "Один из учеников найден окаменевшим рядом с лужей воды на полу.",
+        "Летающий автомобиль врезается в Дракучую иву прямо посреди учебного дня.",
+    ],
+    3: [
+        "По коридорам Хогвартса патрулируют дементоры: Сириус Блэк сбежал из Азкабана.",
+        "Карта Мародёров ненадолго теряется и оказывается не в тех руках.",
+        "Гиппогриф на уроке ухода за магическими существами внезапно бросается на ученика.",
+    ],
+    4: [
+        "Кубок огня неожиданно выдаёт ещё одно имя участника Турнира Трёх Волшебников.",
+        "Все готовятся к Святочному балу — пары разбирают нарасхват.",
+        "Первое испытание турнира — драконы, и весь замок взбудоражен.",
+    ],
+    5: [
+        "Новый профессор защиты от тёмных искусств вводит очередной драконовский указ.",
+        "По школе расходится слух о тайной группе, готовящейся к практической защите.",
+        "Инспекция Министерства магии проверяет уроки без предупреждения.",
+    ],
+    6: [
+        "Новый профессор зельеварения достаётся учебник с пометками неизвестного Принца-полукровки.",
+        "Кто-то замечает странное поведение одного из слизеринцев поздно ночью в коридорах.",
+        "Исчезательный шкаф в Выручай-комнате внезапно оказывается в центре внимания.",
+    ],
+    7: [
+        "Школа под куда более строгим контролем — обычные уроки идут не совсем как раньше.",
+        "По замку ходят слухи о подпольном сопротивлении среди учеников.",
+    ],
+};
+
+const NONCANON_EVENTS = [
+    "Внезапная метель заваливает все выходы из замка — сегодня никто никуда не идёт.",
+    "В гостиной кто-то находит спрятанную коробку сладостей из \"Зонко\".",
+    "Привидение одного из факультетов устраивает импровизированный концерт в Большом зале.",
+    "Пропавший питомец находится в самом неожиданном месте замка.",
+    "Межфакультетский розыгрыш выходит из-под контроля прямо перед уроком.",
+    "Портрет у входа в гостиную наотрез отказывается пускать всех — а пароль забыт.",
+    "На доске объявлений висит анонимная записка с намёком на чей-то секрет.",
+    "Неожиданная проверка знаний у всего курса сразу — профессор явно не в духе.",
+    "Один из учеников срывает крупный приз на школьной лотерее — или проигрывает всё, что ставил.",
+    "В совятню залетает чужая почтовая сова, и письма на миг путаются адресатами.",
+    "Полтергейст Пивз объявляет день розыгрышей и методично портит всем настроение.",
+    "Погодная магия замка даёт сбой — в Большом зале идёт снег прямо во время завтрака.",
+];
+
+// The canon pool only makes sense while the era lines up with the golden trio (1991-1998)
+function canonEventsAvailable(data) {
+    return !data.year || (data.year >= 1991 && data.year <= 1997);
+}
+
+function rollEvent(data) {
+    const pool = canonEventsAvailable(data) ? CANON_EVENTS[data.course] : null;
+    const useCanon = pool && pool.length && Math.random() < 0.5;
+    const list = useCanon ? pool : NONCANON_EVENTS;
+    return { text: list[Math.floor(Math.random() * list.length)], canon: useCanon };
+}
+
+function openEventRoll() {
+    const data = getChatData();
+    const roll = rollEvent(data);
+    const modal = getModal();
+    modal.innerHTML = `
+        <div id="hp_quiz_box">
+            <div id="hp_quiz_title">${roll.canon ? "Ивент (канон)" : "Ивент"}</div>
+            <div id="hp_quiz_question">${esc(roll.text)}</div>
+            <div class="hp_actions">
+                <button id="hp_event_use">Внести в сцену</button>
+                <button id="hp_event_reroll">Перебросить</button>
+                <button id="hp_quiz_cancel">Отмена</button>
+            </div>
+        </div>`;
+    document.getElementById("hp_event_use").addEventListener("click", () => {
+        const fresh = getChatData();
+        fresh.pendingEvent = roll.text;
+        fresh.pendingEventTurns = 1;
+        savePoints();
+        closeQuizModal();
+    });
+    document.getElementById("hp_event_reroll").addEventListener("click", openEventRoll);
+    document.getElementById("hp_quiz_cancel").addEventListener("click", closeQuizModal);
+}
+
 function generationStatus(year, start) {
     const course = year - start + 1;
     if (course < 1) return "ещё не поступили в Хогвартс";
@@ -1339,7 +1459,7 @@ function gameGrade(score) {
 function potionGame([name, , need]) {
     const got = Object.fromEntries(Object.keys(need).map((k) => [k, 0]));
     const total = Object.values(need).reduce((a, b) => a + b, 0);
-    return openGame(name, "Двигай котёл и лови только то, что в рецепте. Успей за 25 секунд.", 25, (stage, done) => {
+    return openGame(name, "Двигай котёл и лови только то, что в рецепте. Успей за 12 секунд.", 12, (stage, done) => {
         stage.innerHTML = `<div class="hp_recipe"></div><div class="hp_field"><div class="hp_cauldron hp_img_pot"></div><div class="hp_cauldron hp_front_pot hp_img_pot"></div></div>`;
         const field = stage.querySelector(".hp_field");
         const pots = stage.querySelectorAll(".hp_cauldron"); // back and front, items fall between them
@@ -1366,7 +1486,7 @@ function potionGame([name, , need]) {
             last = now;
             spawn -= dt;
             if (spawn <= 0) {
-                spawn = 0.6;
+                spawn = 0.42;
                 // missing ingredients fall more often than junk
                 const wanted = Object.keys(need).filter((k) => got[k] < need[k]);
                 const pool = Math.random() < 0.55 ? wanted : Object.keys(INGREDIENTS);
@@ -1399,7 +1519,7 @@ function potionGame([name, , need]) {
                 if (item.y > 0.95) item.el.remove();
                 return item.y <= 0.95;
             });
-            if (Object.keys(need).every((k) => got[k] >= need[k]) || now - started > 25000) return finish();
+            if (Object.keys(need).every((k) => got[k] >= need[k]) || now - started > 12000) return finish();
             frame = requestAnimationFrame(tick);
         };
         frame = requestAnimationFrame(tick);
@@ -1408,7 +1528,7 @@ function potionGame([name, , need]) {
 }
 
 function mandrakeGame() {
-    return openGame("Мандрагора", "Зажми листья и тяни вверх ровно. Дёрнешь резко, она заорёт. На всё 10 секунд.", 10, (stage, done) => {
+    return openGame("Мандрагора", "Зажми листья и тяни вверх ровно. Дёрнешь резко, она заорёт. На всё 6 секунд.", 6, (stage, done) => {
         stage.innerHTML = `
             <div class="hp_meter"><i></i></div>
             <div class="hp_bed"><div class="hp_tray hp_img_tray"></div><div class="hp_plant hp_img_calm"></div><div class="hp_tray hp_front hp_img_tray"></div></div>`;
@@ -1448,7 +1568,7 @@ function mandrakeGame() {
         const release = () => { held = null; };
         bed.addEventListener("pointerup", release);
         bed.addEventListener("pointercancel", release);
-        const limit = setTimeout(() => done((pulled / 140) * 40), 10000);
+        const limit = setTimeout(() => done((pulled / 140) * 40), 6000);
         return () => clearTimeout(limit);
     });
 }
@@ -1649,9 +1769,10 @@ function updatePrompt() {
         const w = data.wand;
         const t = timetableStatus(data);
         lines.push(`Игровое время: ${formatTime(data.time)}. Сейчас по расписанию: ${t.now}. Дальше: ${t.next}.`);
-        lines.push("Когда преподаватель или староста начисляет или снимает баллы факультета, обязательно добавь в конце ответа тег: [GRYFFINDOR +10], [SLYTHERIN -5], [RAVENCLAW +10] или [HUFFLEPUFF +5].");
+        lines.push("Баллы факультетов начисляются и снимаются любому из четырёх факультетов, а не только факультету {{user}}: отслеживай по ходу сюжета действия NPC любого факультета (ответ у доски, нарушение правил, помощь другому ученику, геройский поступок и т.д.), а не только действия {{user}}. Когда преподаватель или староста начисляет или снимает баллы — неважно, какому факультету и за чьи действия, — обязательно добавь в конце ответа соответствующий тег: [GRYFFINDOR +10], [SLYTHERIN -5], [RAVENCLAW +10] или [HUFFLEPUFF +5]. За один ответ можно добавить несколько тегов, если баллы получают/теряют сразу несколько факультетов.");
         lines.push("Если в сцене прошло заметно много времени, добавь в конце ответа тег с новым временем в формате [TIME Вт 14:30].");
         if (w) lines.push(`Палочка {{user}}: ${w.wood}, ${w.core}, ${w.length} дюймов, ${w.flex}. Особенность: ${w.trait}.`);
+        if (data.pendingEvent) lines.push(`Сюжетный ивент на ближайшую сцену (естественно разверни его прямо сейчас, не объявляй отдельным сообщением): ${data.pendingEvent}`);
     }
     getContext().setExtensionPrompt(PROMPT_KEY, lines.join("\n"), 1, 4);
 }
@@ -1886,7 +2007,9 @@ function renderPanel() {
             <span>${data.year ? `${data.year}/${data.year + 1} год` : "Эпоха не указана"}</span>
             <button id="hp_era" title="Время действия">⏳</button>
         </div>
-        <div class="hp_actions"><button id="hp_points_start">Стартовые баллы</button></div>
+        <div class="hp_actions"><button id="hp_points_start">Стартовые баллы</button><button id="hp_event_roll">🎲 Ивент</button></div>
+        <label class="hp_check"><input type="checkbox" id="hp_events_auto" ${ensureSettings().eventsAuto ? "checked" : ""} /> Авто-ивенты (сами, раз в случайное число постов)</label>
+        ${data.pendingEvent ? `<div class="hp_status">Ивент ждёт своей сцены: ${esc(data.pendingEvent)}</div>` : ""}
         <label class="hp_check"><input type="checkbox" id="hp_spells" ${ensureSettings().spells !== false ? "checked" : ""} /> Мини-игры: чары, зелья, травы</label>
         <div class="hp_actions"><button data-game="potion">🧪 Сварить зелье</button><button data-game="herb">🌿 Мандрагора</button></div>
         <select id="hp_cast_name">${SPELLS.map(([n], i) => `<option value="${i}">${n}</option>`).join("")}</select>
@@ -1908,6 +2031,11 @@ function renderPanel() {
     bindAutoControls();
     document.getElementById("hp_era").addEventListener("click", openEraSelect);
     document.getElementById("hp_points_start").addEventListener("click", openPointsStart);
+    document.getElementById("hp_event_roll").addEventListener("click", openEventRoll);
+    document.getElementById("hp_events_auto").addEventListener("change", (e) => {
+        ensureSettings().eventsAuto = e.target.checked;
+        savePoints();
+    });
     document.getElementById("hp_spells").addEventListener("change", (e) => {
         ensureSettings().spells = e.target.checked;
         savePoints();
@@ -1955,7 +2083,7 @@ function createPanel() {
     const wrapper = document.createElement("div");
     wrapper.id = "house_points_wrapper";
     wrapper.innerHTML = `
-        <button id="house_points_header">Баллы факультетов <small>6.4</small> <span id="hp_toggle">▾</span></button>
+        <button id="house_points_header">Баллы факультетов <small>6.6</small> <span id="hp_toggle">▾</span></button>
         <div id="house_points_panel"></div>
         <div id="house_points_controls">
             <button id="hp_reset">Сбросить баллы</button>
