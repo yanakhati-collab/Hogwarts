@@ -1340,9 +1340,9 @@ function potionGame([name, , need]) {
     const got = Object.fromEntries(Object.keys(need).map((k) => [k, 0]));
     const total = Object.values(need).reduce((a, b) => a + b, 0);
     return openGame(name, "Двигай котёл и лови только то, что в рецепте. Успей за 25 секунд.", 25, (stage, done) => {
-        stage.innerHTML = `<div class="hp_recipe"></div><div class="hp_field"><div class="hp_cauldron hp_img_pot"></div></div>`;
+        stage.innerHTML = `<div class="hp_recipe"></div><div class="hp_field"><div class="hp_cauldron hp_img_pot"></div><div class="hp_cauldron hp_front_pot hp_img_pot"></div></div>`;
         const field = stage.querySelector(".hp_field");
-        const pot = stage.querySelector(".hp_cauldron");
+        const pots = stage.querySelectorAll(".hp_cauldron"); // back and front, items fall between them
         const list = () => {
             stage.querySelector(".hp_recipe").textContent = Object.entries(need).map(([k, n]) => `${INGREDIENTS[k]} ${k} ${got[k]}/${n}`).join("   ");
         };
@@ -1350,13 +1350,13 @@ function potionGame([name, , need]) {
         let box = field.getBoundingClientRect();
         const W = field.clientWidth, H = field.clientHeight;
         const place = (el, px, py) => { el.style.transform = `translate3d(${px}px, ${py}px, 0) translate(-50%, ${py ? "-50%" : "0"})`; };
-        place(pot, W / 2, 0);
+        pots.forEach((pot) => place(pot, W / 2, 0));
         let x = 0.5, items = [], mistakes = 0, frame = 0, last = performance.now(), spawn = 0;
         const started = last;
         const move = (e) => {
             if (e.type === "pointerdown") box = field.getBoundingClientRect();
             x = Math.max(0.1, Math.min(0.9, (e.clientX - box.left) / box.width));
-            place(pot, x * W, 0);
+            pots.forEach((pot) => place(pot, x * W, 0));
         };
         field.addEventListener("pointermove", move);
         field.addEventListener("pointerdown", move);
@@ -1383,10 +1383,16 @@ function potionGame([name, , need]) {
                 const before = item.y;
                 item.y += dt * 0.5;
                 place(item.el, item.x * W, item.y * H || 1);
-                if (before < 0.76 && item.y >= 0.76 && Math.abs(item.x - x) < 0.13) {
+                if (!item.caught && before < 0.72 && item.y >= 0.72 && Math.abs(item.x - x) < 0.13) {
                     if (item.kind in need && got[item.kind] < need[item.kind]) got[item.kind]++;
                     else mistakes++;
                     list();
+                    item.caught = true;
+                    item.offset = Math.max(-0.05, Math.min(0.05, item.x - x));
+                }
+                if (item.caught) { // sinks behind the front wall, following the cauldron
+                    place(item.el, (x + item.offset) * W, item.y * H);
+                    if (item.y < 0.88) return true;
                     item.el.remove();
                     return false;
                 }
@@ -1949,7 +1955,7 @@ function createPanel() {
     const wrapper = document.createElement("div");
     wrapper.id = "house_points_wrapper";
     wrapper.innerHTML = `
-        <button id="house_points_header">Баллы факультетов <small>6.2</small> <span id="hp_toggle">▾</span></button>
+        <button id="house_points_header">Баллы факультетов <small>6.3</small> <span id="hp_toggle">▾</span></button>
         <div id="house_points_panel"></div>
         <div id="house_points_controls">
             <button id="hp_reset">Сбросить баллы</button>
