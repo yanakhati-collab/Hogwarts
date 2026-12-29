@@ -963,15 +963,48 @@ const SPELLS = [
     ["Империо", "империо|imperio", "M150 60L150 240M70 120Q150 30 230 120"],
     ["Круцио", "круцио|crucio", "M70 70L230 230L230 70L70 230"],
     ["Авада Кедавра", "авада(?:\\s+кедавра)?|avada", "M180 40L90 160L170 150L110 270"],
+    ["Эванеско", "эванеско|evanesco", "M60 90Q150 30 230 90T150 190T90 240L240 240"],
+    ["Депульсо", "депульсо", "M60 220L150 70L240 220"],
+    ["Диффиндо", "диффиндо|diffindo", "M70 60L230 240M230 240L230 130"],
+    ["Редукто", "редукто|reducto", "M60 80L240 80L150 250"],
+    ["Энгоргио", "энгоргио|engorgio", "M150 150C170 150 170 180 140 180C100 180 100 110 160 110C240 110 240 240 130 240"],
+    ["Редуцио", "редуцио|reducio", "M240 90C150 30 60 90 60 170C60 240 180 250 180 180C180 140 130 140 130 180"],
+    ["Сонорус", "сонорус", "M60 190Q105 50 150 190T240 190"],
+    ["Квиетус", "квиетус", "M60 100Q150 240 240 100"],
+    ["Муффлиато", "муффлиато|muffliato", "M50 150Q80 90 110 150T170 150T250 150"],
+    ["Левикорпус", "левикорпус|levicorpus", "M80 250Q80 60 220 60L220 140"],
+    ["Эпискеи", "эпискеи|episkey", "M70 150Q150 70 230 150Q150 230 110 180"],
+    ["Тергео", "тергео|tergeo", "M60 100L240 100L60 170L240 170"],
+    ["Конфундус", "конфундус|confundo", "M150 60C240 60 240 180 150 180C90 180 90 110 150 110L150 250"],
+    ["Серпенсортиа", "серпенсортиа", "M60 80C240 60 240 150 150 150C60 150 60 250 240 220"],
+    ["Фините Инкантатем", "фините(?:\\s+инкантатем)?|finite", "M50 150L250 150M250 150L180 80"],
 ];
 
-// A spell counts as cast when it is inside quotes or shouted with "!"
+// A spell counts as cast when it is quoted, shouted, said in a dialogue line,
+// stands as its own sentence, or comes with a casting verb in the same sentence
+const CAST_WORDS = /произн|колд|наколд|взмах|прошепт|шепч|шепн|крикн|выкрик|воскликн|сказал|говор|применя|применил|использ|палочк|заклинани|заклял|чары/i;
+
 function findSpell(text) {
-    const clean = String(text || "");
-    const quoted = (clean.match(/«[^»]*»|“[^”]*”|"[^"]*"/g) || []).join(" ");
+    return knownSpell(text) || unknownSpell(String(text || ""));
+}
+
+function unknownSpell(text) {
+    const shout = text.match(/["«“„]\s*([А-ЯЁ][а-яё]{3,}(?:\s+[А-Яа-яЁё]{3,})?)\s*!+\s*["»”“]/);
+    if (!shout || !/палочк|заклинани|заклял|колду/i.test(text)) return undefined;
+    return [shout[1], "", "M70 220C40 90 150 40 210 90C260 140 190 210 140 170C100 130 150 90 180 130L240 240"];
+}
+
+function knownSpell(text) {
+    const clean = String(text || "").replace(/[*_]/g, "");
+    const quoted = (clean.match(/«[^»]*»|“[^”]*”|„[^“]*“|"[^"]*"/g) || []).join(" ");
+    const sentences = clean.split(/(?<=[.!?…\n])\s*/);
     return SPELLS.find(([, pattern]) => {
         const word = `(?<![а-яёa-z])(?:${pattern})(?![а-яёa-z])`;
-        return new RegExp(word, "i").test(quoted) || new RegExp(`${word}[^.?\\n]{0,12}!`, "i").test(clean);
+        const has = (str, re = word) => new RegExp(re, "i").test(str);
+        return has(quoted)
+            || has(clean, `${word}[^.?\\n]{0,12}!`)
+            || has(clean, `(?:^|\\n)\\s*[—–-]\\s*${word}`)
+            || sentences.some((t) => has(t) && (CAST_WORDS.test(t) || has(t.trim(), `^${word}[.!…]*$`)));
     });
 }
 
@@ -1082,6 +1115,11 @@ function setSpellPrompt() {
 // SillyTavern waits for this before asking the model, so the result gets into the same request
 async function onUserSpell(messageId) {
     const data = getChatData();
+    if (data.spell?.pending) { // cast with the button just before writing
+        delete data.spell.pending;
+        setSpellPrompt();
+        return;
+    }
     data.spell = null;
     const spell = ensureSettings().spells !== false && findSpell(getContext().chat[messageId]?.mes);
     if (spell) {
@@ -1118,9 +1156,16 @@ function generationStatus(year, start) {
 }
 
 function eraLines(year) {
-    const lines = GENERATIONS.map(([name, start]) => `${name}: ${generationStatus(year, start).replace("учатся", name === "Том Реддл" ? "учится" : "учатся")}`);
+    const lines = GENERATIONS.map(([name, start]) => `${name}: ${generationStatus(year, start).replace(/(учатся|поступили|окончили)/, (w) => (name === "Том Реддл" ? { учатся: "учится", поступили: "поступил", окончили: "окончил" }[w] : w))}`);
     if (year === 1997) lines.push("В этом году Гарри, Рон и Гермиона не вернулись в Хогвартс");
+    if (year >= currentSchoolYear()) lines.push("Это наши дни: Волдеморт давно побеждён, а у магглов вокруг современный мир");
     return lines;
+}
+
+// the school year that is running right now
+function currentSchoolYear() {
+    const today = new Date();
+    return today.getMonth() >= 8 ? today.getFullYear() : today.getFullYear() - 1;
 }
 
 function openEraSelect() {
@@ -1134,7 +1179,7 @@ function openEraSelect() {
     modal.innerHTML = `
         <div id="hp_quiz_box">
             <div id="hp_quiz_title">Время действия</div>
-            <label>Кто и где сейчас<select id="hp_era_preset"><option value="">выбери момент</option>${groups}</select></label>
+            <label>Кто и где сейчас<select id="hp_era_preset"><option value="">выбери момент</option><option value="${currentSchoolYear()}">Наши дни (${currentSchoolYear()}/${currentSchoolYear() + 1})</option>${groups}</select></label>
             <label>Учебный год начинается в сентябре<input id="hp_era_year" type="number" min="1890" max="2100" value="${current ?? ""}" placeholder="например, 1996" /></label>
             <div id="hp_quiz_question"></div>
             <div class="hp_actions">
@@ -1590,7 +1635,9 @@ function renderPanel() {
         </div>
         <div class="hp_actions"><button id="hp_points_start">Стартовые баллы</button></div>
         <label class="hp_check"><input type="checkbox" id="hp_spells" ${ensureSettings().spells !== false ? "checked" : ""} /> Обводить заклинания</label>
-        <div class="hp_actions"><button id="hp_practice">Потренироваться</button></div>
+        <select id="hp_cast_name">${SPELLS.map(([n], i) => `<option value="${i}">${n}</option>`).join("")}</select>
+        <div class="hp_actions"><button id="hp_cast">Колдовать</button><button id="hp_practice">Потренироваться</button></div>
+        ${data.spell?.pending ? `<div class="hp_status">${data.spell.name}: ${data.spell.score}%. Теперь отправь сообщение.</div>` : ""}
         <label class="hp_check">Тема</label>
         <select id="hp_theme">${[["colors", "Цвета факультета"], ["off", "Без перекраски"]]
             .map(([v, t]) => `<option value="${v}" ${themeMode() === v ? "selected" : ""}>${t}</option>`).join("")}</select>
@@ -1611,6 +1658,14 @@ function renderPanel() {
         ensureSettings().spells = e.target.checked;
         savePoints();
         setSpellPrompt();
+    });
+    document.getElementById("hp_cast").addEventListener("click", async () => {
+        const spell = SPELLS[document.getElementById("hp_cast_name").value];
+        const score = await traceSpell(spell);
+        if (score === null) return;
+        getChatData().spell = { name: spell[0], score, pending: true };
+        setSpellPrompt();
+        savePoints();
     });
     document.getElementById("hp_practice").addEventListener("click", () => traceSpell(SPELLS[Math.floor(Math.random() * SPELLS.length)]));
     document.getElementById("hp_names").addEventListener("change", (e) => {
@@ -1638,7 +1693,7 @@ function createPanel() {
     const wrapper = document.createElement("div");
     wrapper.id = "house_points_wrapper";
     wrapper.innerHTML = `
-        <button id="house_points_header">Баллы факультетов <small>4.4</small> <span id="hp_toggle">▾</span></button>
+        <button id="house_points_header">Баллы факультетов <small>4.7</small> <span id="hp_toggle">▾</span></button>
         <div id="house_points_panel"></div>
         <div id="house_points_controls">
             <button id="hp_reset">Сбросить баллы</button>
