@@ -1347,18 +1347,22 @@ function potionGame([name, , need]) {
             stage.querySelector(".hp_recipe").textContent = Object.entries(need).map(([k, n]) => `${INGREDIENTS[k]} ${k} ${got[k]}/${n}`).join("   ");
         };
         list();
+        let box = field.getBoundingClientRect();
+        const W = field.clientWidth, H = field.clientHeight;
+        const place = (el, px, py) => { el.style.transform = `translate3d(${px}px, ${py}px, 0) translate(-50%, ${py ? "-50%" : "0"})`; };
+        place(pot, W / 2, 0);
         let x = 0.5, items = [], mistakes = 0, frame = 0, last = performance.now(), spawn = 0;
         const started = last;
         const move = (e) => {
-            const box = field.getBoundingClientRect();
+            if (e.type === "pointerdown") box = field.getBoundingClientRect();
             x = Math.max(0.1, Math.min(0.9, (e.clientX - box.left) / box.width));
-            pot.style.left = `${x * 100}%`;
+            place(pot, x * W, 0);
         };
         field.addEventListener("pointermove", move);
         field.addEventListener("pointerdown", move);
         const finish = () => done(((total - Object.entries(need).reduce((a, [k, n]) => a + n - got[k], 0)) / total) * 100 - mistakes * 12);
         const tick = (now) => {
-            const dt = Math.min(0.05, (now - last) / 1000);
+            const dt = Math.min(0.1, (now - last) / 1000); // slow devices skip frames, not speed
             last = now;
             spawn -= dt;
             if (spawn <= 0) {
@@ -1371,14 +1375,14 @@ function potionGame([name, , need]) {
                 el.className = "hp_item";
                 el.textContent = INGREDIENTS[kind];
                 const item = { kind, el, x: 0.1 + Math.random() * 0.8, y: 0 };
-                el.style.left = `${item.x * 100}%`;
+                place(el, item.x * W, -40);
                 field.appendChild(el);
                 items.push(item);
             }
             items = items.filter((item) => {
                 const before = item.y;
                 item.y += dt * 0.5;
-                item.el.style.top = `${item.y * 100}%`;
+                place(item.el, item.x * W, item.y * H || 1);
                 if (before < 0.76 && item.y >= 0.76 && Math.abs(item.x - x) < 0.13) {
                     if (item.kind in need && got[item.kind] < need[item.kind]) got[item.kind]++;
                     else mistakes++;
@@ -1408,9 +1412,11 @@ function mandrakeGame() {
         let pulled = 0, noise = 0, held = null;
         const rim = bed.clientWidth * (251 / 760) * 0.72; // height of the planter's front wall
         plant.style.bottom = `${rim - 130}px`;
+        plant.style.clipPath = "inset(0 0 128px 0)";
         const show = () => {
             plant.style.transform = `translateY(${-pulled}px)`;
             meter.style.width = `${Math.min(100, noise)}%`;
+            plant.style.clipPath = `inset(0 0 ${Math.max(0, 128 - pulled)}px 0)`;
             plant.classList.toggle("hp_angry", noise > 50);
             plant.classList.toggle("hp_img_scream", noise > 50);
             plant.classList.toggle("hp_img_calm", noise <= 50);
@@ -1943,7 +1949,7 @@ function createPanel() {
     const wrapper = document.createElement("div");
     wrapper.id = "house_points_wrapper";
     wrapper.innerHTML = `
-        <button id="house_points_header">Баллы факультетов <small>6.1</small> <span id="hp_toggle">▾</span></button>
+        <button id="house_points_header">Баллы факультетов <small>6.2</small> <span id="hp_toggle">▾</span></button>
         <div id="house_points_panel"></div>
         <div id="house_points_controls">
             <button id="hp_reset">Сбросить баллы</button>
