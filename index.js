@@ -1297,8 +1297,26 @@ async function onUserSpell(messageId) {
     setSpellPrompt();
 }
 
+// Before a reply is generated again: take its points back, so the prompt and the count start clean.
+// A swipe keeps the message's marks, so they have to be removed for the new variant to be read.
+function rollbackLastReply() {
+    const chat = getContext().chat;
+    const messageId = chat.length - 1;
+    const message = chat[messageId];
+    if (!message || message.is_user || messageId === 0) return;
+    const data = getChatData();
+    if (data.lastAuto?.id === messageId) revertAuto(data);
+    data.awards = (data.awards || []).filter((a) => a.id < messageId);
+    if (message.extra) {
+        delete message.extra.house_points_processed;
+        delete message.extra.hp_analyzed;
+    }
+    savePoints();
+}
+
 function onGenerationStarted(type, params, dryRun) {
     if (dryRun || !isEnabled()) return;
+    if (type === "swipe" || type === "regenerate") rollbackLastReply();
     getChatData().luck = Math.floor(Math.random() * 101);
     setSpellPrompt();
 }
@@ -2186,7 +2204,7 @@ function createPanel() {
     const wrapper = document.createElement("div");
     wrapper.id = "house_points_wrapper";
     wrapper.innerHTML = `
-        <button id="house_points_header">Баллы факультетов <small>6.8</small> <span id="hp_toggle">▾</span></button>
+        <button id="house_points_header">Баллы факультетов <small>6.8.1</small> <span id="hp_toggle">▾</span></button>
         <div id="house_points_panel"></div>
         <div id="house_points_controls">
             <button id="hp_reset">Сбросить баллы</button>
