@@ -6,13 +6,23 @@ Author: **Jaskier** · Version 6.12.1
 
 ## Installation
 
+### Option 1: through SillyTavern (recommended)
+
+1. Open the **Extensions** menu and click **Install extension**.
+2. Paste the link to this repository: `<REPOSITORY URL>`
+3. Choose whether to install it for yourself or for all users, then reload SillyTavern.
+
+Extensions installed this way can be updated from **Manage extensions**.
+
+### Option 2: copy the folder
+
 1. Put the `house-points` folder into your third-party extensions directory:
    - for one user: `SillyTavern/data/<your-user>/extensions/`
    - for all users: `SillyTavern/public/scripts/extensions/third-party/`
 2. Make sure the folder contains `manifest.json`, `index.js`, `en.js` and `style.css`.
 3. Reload SillyTavern.
 
-When updating, replace all the files at once.
+To update, replace all the files at once.
 
 ## Getting started
 
