@@ -838,6 +838,233 @@ function addPoints(data, points) {
     for (const [h, v] of Object.entries(points)) data.points[h] += v;
 }
 
+// ---------- Infoblock: the bot appends a hidden comment, we draw it as a card ----------
+
+const INFO_KEY = "hp_info";
+const INFO_REGEX = /<!--\s*hp_info\b([\s\S]*?)-->|<hp_info>([\s\S]*?)<\/hp_info>/gi;
+const INFO_FIELDS = ["date", "place", "weather", "people", "thoughts", "echo", "pocket", "prophet", "owl"];
+
+const isInfoOn = () => isEnabled() && !!ensureSettings().infoblock;
+
+function parseInfo(body) {
+    const info = {};
+    for (const line of body.split("\n")) {
+        const m = line.match(/^\s*([a-z]+)\s*:\s*(.+?)\s*$/i);
+        const key = m?.[1].toLowerCase();
+        const empty = m && /^[-—–]$/.test(m[2]);
+        if (m && !empty && INFO_FIELDS.includes(key)) info[key] = m[2];
+    }
+    return Object.keys(info).length ? info : null;
+}
+
+function showMessageText(messageId, message) {
+    const context = getContext();
+    const block = document.querySelector(`.mes[mesid="${messageId}"] .mes_text`);
+    if (block && typeof context.messageFormatting === "function") {
+        block.innerHTML = context.messageFormatting(message.mes, message.name, message.is_system, message.is_user, messageId);
+    }
+}
+
+// Runs before the points are read, so the newspaper in the block never counts as an award
+function extractInfo(messageId) {
+    const message = getContext().chat[messageId];
+    if (!isInfoOn() || !message || message.is_user || typeof message.mes !== "string") return;
+    const found = [...message.mes.matchAll(INFO_REGEX)];
+    if (!found.length) return;
+    const last = found[found.length - 1];
+    const info = parseInfo(last[1] ?? last[2] ?? "");
+    message.mes = message.mes.replace(INFO_REGEX, "").trim();
+    if (info) {
+        message.extra ??= {};
+        message.extra[INFO_KEY] = info;
+    }
+    if (Array.isArray(message.swipes) && message.swipe_id !== undefined) message.swipes[message.swipe_id] = message.mes;
+    showMessageText(messageId, message);
+}
+
+// the clock and the points are fixed onto the card once the reply has been counted
+function stampInfo(messageId) {
+    const message = getContext().chat[messageId];
+    const info = message?.extra?.[INFO_KEY];
+    if (!isInfoOn() || !info) return;
+    const data = getChatData();
+    // a snapshot, so old cards do not change later
+    info.time = data.time;
+    info.year = data.year || null;
+    const lessons = timetableStatus(data);
+    info.now = lessons.now;
+    info.next = lessons.next;
+    info.points = data.lastAuto?.id === messageId ? { ...data.lastAuto.points } : {};
+    const swipe = message.swipe_info?.[message.swipe_id];
+    if (swipe) swipe.extra = { ...swipe.extra, [INFO_KEY]: info };
+    getContext().saveChat();
+    renderInfo(messageId);
+}
+
+const MONTHS = ["янв|jan", "фев|feb", "мар|mar", "апр|apr", "ма[йя]|may", "июн|jun", "июл|jul", "авг|aug", "сен|sep", "окт|oct", "ноя|nov", "дек|dec"];
+
+// "2 сентября" / "September 2" -> { day: 2, month: 8 }
+function readDate(text) {
+    const value = String(text || "").toLowerCase();
+    const day = Number(value.match(/(?<!\d)([0-2]?\d|3[01])(?!\d)/)?.[1]);
+    const month = MONTHS.findIndex((m) => new RegExp(`(?<![а-яёa-z])(?:${m})`).test(value));
+    return day && month >= 0 ? { day, month } : null;
+}
+
+// Real lunar phase for that night: it matters for Astronomy and werewolves
+function moonPhase(date, schoolYear) {
+    if (!date || !schoolYear) return null;
+    const year = date.month >= 8 ? schoolYear : schoolYear + 1;
+    const days = (Date.UTC(year, date.month, date.day, 21) - Date.UTC(2000, 0, 6, 18, 14)) / 86400000;
+    const phase = (((days / 29.530588853) % 1) + 1) % 1;
+    const i = Math.round(phase * 8) % 8;
+    return {
+        icon: ["🌑", "🌒", "🌓", "🌔", "🌕", "🌖", "🌗", "🌘"][i],
+        name: [
+            L("новолуние", "new moon"), L("растущий серп", "waxing crescent"), L("первая четверть", "first quarter"), L("растущая луна", "waxing gibbous"),
+            L("полнолуние", "full moon"), L("убывающая луна", "waning gibbous"), L("последняя четверть", "last quarter"), L("убывающий серп", "waning crescent"),
+        ][i],
+    };
+}
+
+// A castle tower clock showing the in-game time
+function towerClock(time) {
+    const minutes = time % 1440;
+    const point = (angle, r) => `${(50 + r * Math.sin(angle)).toFixed(1)} ${(50 - r * Math.cos(angle)).toFixed(1)}`;
+    const numerals = ["XII", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"]
+        .map((n, i) => `<text x="${point((i * Math.PI) / 6, 38).split(" ")[0]}" y="${point((i * Math.PI) / 6, 38).split(" ")[1]}">${n}</text>`).join("");
+    const hour = ((minutes % 720) / 720) * 2 * Math.PI;
+    const minute = ((minutes % 60) / 60) * 2 * Math.PI;
+    return `<svg class="hpi-dial" viewBox="0 0 100 100" aria-hidden="true">
+        <circle cx="50" cy="50" r="48"/><circle cx="50" cy="50" r="45"/>${numerals}
+        <path class="hpi-hour" d="M50 50L${point(hour, 21)}"/><path class="hpi-minute" d="M50 50L${point(minute, 31)}"/>
+        <circle class="hpi-pin" cx="50" cy="50" r="3"/></svg>`;
+}
+
+function infoCard(info) {
+    const house = getChatData().assignedHouse;
+    const section = (title, body) => `<div class="hpi-section"><div class="hpi-title">${title}</div>${body}</div>`;
+    const split = (text) => String(text).split(";").map((x) => x.trim()).filter(Boolean);
+    const seal = house
+        ? `<svg viewBox="0 0 32 32">${HOUSE_ICONS[house]}</svg>`
+        : "<span>H</span>";
+    const date = readDate(info.date);
+    const [weekday, digits] = info.time === undefined ? ["", ""] : formatTime(info.time).split(" ");
+    const schoolYear = info.year ?? getChatData().year;
+    const calendarYear = date && schoolYear ? (date.month >= 8 ? schoolYear : schoolYear + 1) : "";
+    const monthName = date ? new Date(Date.UTC(2000, date.month, date.day)).toLocaleDateString(L("ru-RU", "en-GB"), { day: "numeric", month: "long", timeZone: "UTC" }).replace(/^\d+\s*/, "") : "";
+    const calendar = `<span class="hpi-calendar">
+            <small>${weekday}</small>
+            <b>${date ? date.day : "✦"}</b>
+            <span>${date ? esc(monthName) : esc(info.date || "")}</span>
+            <small>${calendarYear}</small>
+        </span>`;
+    const moon = moonPhase(date, schoolYear);
+    const lessons = info.now ? `<div class="hpi-lessons">
+            <div><small>${L("Сейчас", "Now")}</small>${esc(info.now)}</div>
+            <div><small>${L("Дальше", "Next")}</small>${esc(info.next)}</div>
+        </div>` : "";
+    const thoughts = info.thoughts ? `<details class="hpi-mind"><summary>${L("Легилименция: чужие мысли", "Legilimency: what they think")}</summary>${split(info.thoughts).map((t) => `<p>${esc(t)}</p>`).join("")}</details>` : "";
+    const echo = info.echo ? section(L("Эхо поступка", "What it will lead to"), `<p class="hpi-echo">${esc(info.echo)}</p>`) : "";
+    const people = info.people ? section(L("Кто рядом", "Who is near"), split(info.people).map((person) => {
+        const [name, ...doing] = person.split(/\s[—–-]\s/);
+        return `<div class="hpi-person"><b>${esc(name)}</b><span>${esc(doing.join(" — "))}</span></div>`;
+    }).join("")) : "";
+    const pocket = info.pocket ? section(L("В карманах мантии", "In your robe pockets"),
+        `<div class="hpi-pocket">${split(info.pocket).map((item) => `<span>${esc(item)}</span>`).join("")}</div>`) : "";
+    const prophet = info.prophet ? `<div class="hpi-prophet"><div>${L("Ежедневный пророк", "The Daily Prophet")}</div><p>${esc(info.prophet)}</p></div>` : "";
+    const owl = info.owl ? `<div class="hpi-owl"><div class="hpi-title">${L("Сова принесла", "An owl brought")}</div><p>${esc(info.owl)}</p></div>` : "";
+    const points = Object.entries(info.points || {}).filter(([, v]) => v)
+        .map(([h, v]) => `<span data-house="${h}">${T(HOUSE_LABELS[h])} ${v > 0 ? "+" : ""}${v}</span>`).join("");
+
+    return `<summary>
+            ${calendar}
+            <span class="hpi-where">
+                <span class="hpi-seal">${seal}</span>
+                <b>${esc(info.place || L("Хогвартс", "Hogwarts"))}</b>
+                ${info.weather ? `<i>${esc(info.weather)}</i>` : ""}
+                ${moon ? `<i>${moon.icon} ${moon.name}</i>` : ""}
+            </span>
+            ${info.time === undefined ? "" : `<span class="hpi-clock">${towerClock(info.time)}<b>${digits}</b></span>`}
+        </summary>
+        <div class="hpi-body">
+            ${lessons}${people}${thoughts}${echo}${pocket}${prophet}${owl}
+            ${points ? `<div class="hpi-points">${points}</div>` : ""}
+        </div>`;
+}
+
+function renderInfo(messageId) {
+    const mes = document.querySelector(`.mes[mesid="${messageId}"] .mes_block`);
+    if (!mes) return;
+    mes.querySelector(":scope > .hpi-card")?.remove();
+    const info = getContext().chat[messageId]?.extra?.[INFO_KEY];
+    if (!isInfoOn() || !info) return;
+    const card = document.createElement("details");
+    card.className = "hpi-card";
+    card.dataset.house = getChatData().assignedHouse || "";
+    card.open = ensureSettings().infoOpen !== false;
+    card.innerHTML = infoCard(info);
+    card.querySelector(":scope > summary").addEventListener("click", () => {
+        ensureSettings().infoOpen = !card.open; // the state after this click
+        saveSettingsDebounced();
+    });
+    mes.querySelector(".mes_text").after(card);
+}
+
+function renderAllInfo() {
+    document.querySelectorAll(".hpi-card").forEach((el) => el.remove());
+    document.querySelectorAll("#chat .mes[mesid]").forEach((el) => renderInfo(Number(el.getAttribute("mesid"))));
+}
+
+function setInfoPrompt() {
+    const context = getContext();
+    if (!isInfoOn()) {
+        context.setExtensionPrompt(INFO_KEY, "", 1, 0);
+        return;
+    }
+    const data = getChatData();
+    const previous = [...(context.chat || [])].reverse().find((m) => m.extra?.[INFO_KEY])?.extra[INFO_KEY];
+    const last = previous ? INFO_FIELDS.filter((k) => previous[k]).map((k) => `${k}: ${previous[k]}`).join("\n") : "";
+    const template = L(
+        `<!--hp_info
+date: день и месяц в игре
+place: где сейчас происходит сцена
+weather: погода за окном, коротко
+people: Имя — что делает; Имя — что делает
+thoughts: Имя: короткая невысказанная мысль; Имя: мысль (только не {{user}})
+echo: к чему может привести то, что сейчас произошло
+pocket: что у {{user}} с собой; через точку с запятой
+prophet: короткая заметка «Ежедневного пророка» или школьный слух
+owl: письмо или записка для {{user}}, если пришла, иначе -
+-->`,
+        `<!--hp_info
+date: in-game day and month
+place: where the scene is happening
+weather: the weather outside, briefly
+people: Name — what they are doing; Name — what they are doing
+thoughts: Name: a short unspoken thought; Name: a thought (never {{user}})
+echo: what the latest events may lead to
+pocket: what {{user}} carries; separated by semicolons
+prophet: a short Daily Prophet item or a school rumour
+owl: a letter or note for {{user}} if one arrived, otherwise -
+-->`);
+    const intro = L(
+        "В самом конце каждого ответа добавь служебный блок строго в таком виде. Названия полей оставь по-английски, значения пиши на языке ролки, коротко. Блок не заменяет и не сокращает сам ответ.",
+        "At the very end of every reply add this service block in exactly this form. Keep the field names, write short values in the language of the roleplay. The block does not replace or shorten the reply itself.");
+    const year = data.year ? L(`\nУчебный год ${data.year}/${data.year + 1}.`, `\nSchool year ${data.year}/${data.year + 1}.`) : "";
+    const weekday = L(`\nДень недели в игре: ${formatTime(data.time).split(" ")[0]}. Дата должна с ним сходиться.`, `\nIn-game weekday: ${formatTime(data.time).split(" ")[0]}. The date must match it.`);
+    const before = last ? `\n${L("Прошлое состояние, продолжай от него:", "Previous state, continue from it:")}\n${last}` : "";
+    context.setExtensionPrompt(INFO_KEY, `${intro}\n${template}${year}${weekday}${before}`, 1, 0);
+}
+
+function setInfoblock(enabled) {
+    ensureSettings().infoblock = enabled;
+    saveSettingsDebounced();
+    document.querySelectorAll("#hp_infoblock, #hp_infoblock_menu").forEach((el) => (el.checked = enabled));
+    setInfoPrompt();
+    renderAllInfo();
+}
+
 // ---------- Master switch ----------
 
 function isEnabled() {
@@ -852,12 +1079,17 @@ function removeEverything() {
     const context = getContext();
     context.setExtensionPrompt(PROMPT_KEY, "", 1, 4);
     context.setExtensionPrompt("hp_spell", "", 1, 1);
+    context.setExtensionPrompt(INFO_KEY, "", 1, 0);
+    document.querySelectorAll(".hpi-card").forEach((el) => el.remove());
 }
 
 function setEnabled(enabled) {
     ensureSettings().enabled = enabled;
     saveSettingsDebounced();
-    if (enabled) createPanel();
+    if (enabled) {
+        createPanel();
+        renderAllInfo();
+    }
     else removeEverything();
 }
 
@@ -875,6 +1107,7 @@ function createSwitch() {
             </div>
             <div class="inline-drawer-content">
                 <label class="checkbox_label"><input type="checkbox" id="hp_enabled" /> <span></span></label>
+                <label class="checkbox_label"><input type="checkbox" id="hp_infoblock_menu" /> <span class="hp_info_label"></span></label>
                 <label>Язык / Language<select id="hp_lang" class="text_pole"><option value="ru">Русский</option><option value="en">English</option></select></label>
             </div>
         </div>`;
@@ -885,6 +1118,9 @@ function createSwitch() {
     const lang = box.querySelector("#hp_lang");
     lang.value = isEn() ? "en" : "ru";
     lang.addEventListener("change", () => setLanguage(lang.value));
+    const info = box.querySelector("#hp_infoblock_menu");
+    info.checked = !!ensureSettings().infoblock;
+    info.addEventListener("change", () => setInfoblock(info.checked));
     labelSwitch();
 }
 
@@ -893,6 +1129,7 @@ function labelSwitch() {
     if (!box) return;
     box.querySelector("b").textContent = L("Баллы факультетов", "House Points");
     box.querySelector(".checkbox_label span").textContent = L("Включить расширение", "Enable extension");
+    box.querySelector(".hp_info_label").textContent = L("Инфоблок под ответами", "Infoblock under replies");
 }
 
 function setLanguage(lang) {
@@ -904,6 +1141,7 @@ function setLanguage(lang) {
     removeEverything();
     createPanel();
     setSpellPrompt();
+    renderAllInfo();
 }
 
 function onMessageRendered(messageId) {
@@ -1074,6 +1312,7 @@ async function analyze(messageId, use = { time: isTimeAuto(), points: !!ensureSe
         data.time = (data.time + record.minutes) % 10080;
         for (const [h, v] of Object.entries(record.points)) data.points[h] += v;
         data.lastAuto = tagged ? { ...tagged, minutes: record.minutes } : record;
+        stampInfo(messageId);
         const parts = Object.entries(record.points).map(([h, v]) => `${v > 0 ? "+" : ""}${v} ${T(HOUSE_LABELS[h])}`);
         if (parts.length && json.reason) parts.push(`(${json.reason})`);
         if (record.minutes) parts.push(`+${record.minutes} ${L("мин", "min")}`);
@@ -1367,6 +1606,7 @@ function rollbackLastReply() {
     if (message.extra) {
         delete message.extra.house_points_processed;
         delete message.extra.hp_analyzed;
+        delete message.extra[INFO_KEY];
     }
     savePoints();
 }
@@ -1376,6 +1616,7 @@ function onGenerationStarted(type, params, dryRun) {
     if (type === "swipe" || type === "regenerate") rollbackLastReply();
     getChatData().luck = Math.floor(Math.random() * 101);
     setSpellPrompt();
+    setInfoPrompt();
 }
 
 function onNpcSpell(messageId) {
@@ -2240,6 +2481,7 @@ function renderPanel() {
     if (!isEnabled()) return;
     applyTheme();
     updatePrompt();
+    setInfoPrompt();
     const panel = document.getElementById("house_points_panel");
     if (!panel) return;
     const data = getChatData();
@@ -2284,6 +2526,7 @@ function renderPanel() {
         <div class="hp_actions"><button id="hp_points_start">${L("Стартовые баллы", "Starting points")}</button><button id="hp_event_roll">🎲 ${L("Ивент", "Event")}</button></div>
         <label class="hp_check"><input type="checkbox" id="hp_events_auto" ${ensureSettings().eventsAuto ? "checked" : ""} /> ${L("Авто-ивенты (сами, раз в случайное число постов)", "Auto events (every random number of posts)")}</label>
         ${data.pendingEvent ? `<div class="hp_status">${L("Ивент ждёт своей сцены", "Event waiting for its scene")}: ${esc(T(data.pendingEvent))}</div>` : ""}
+        <label class="hp_check"><input type="checkbox" id="hp_infoblock" ${ensureSettings().infoblock ? "checked" : ""} /> ${L("Инфоблок под ответами", "Infoblock under replies")}</label>
         <label class="hp_check"><input type="checkbox" id="hp_spells" ${ensureSettings().spells !== false ? "checked" : ""} /> ${L("Мини-игры: чары, зелья, травы", "Mini-games: spells, potions, herbs")}</label>
         <div class="hp_actions"><button data-game="potion">🧪 ${L("Сварить зелье", "Brew a potion")}</button><button data-game="herb">🌿 ${L("Мандрагора", "Mandrake")}</button></div>
         <select id="hp_cast_name">${SPELLS.map(([n], i) => `<option value="${i}">${T(n)}</option>`).join("")}</select>
@@ -2310,6 +2553,7 @@ function renderPanel() {
         ensureSettings().eventsAuto = e.target.checked;
         savePoints();
     });
+    document.getElementById("hp_infoblock").addEventListener("change", (e) => setInfoblock(e.target.checked));
     document.getElementById("hp_spells").addEventListener("change", (e) => {
         ensureSettings().spells = e.target.checked;
         savePoints();
@@ -2358,7 +2602,7 @@ function createPanel() {
     const wrapper = document.createElement("div");
     wrapper.id = "house_points_wrapper";
     wrapper.innerHTML = `
-        <button id="house_points_header">${L("Баллы факультетов", "House Points")} <small>6.10</small> <span id="hp_toggle">▾</span></button>
+        <button id="house_points_header">${L("Баллы факультетов", "House Points")} <small>6.12.1</small> <span id="hp_toggle">▾</span></button>
         <div id="house_points_panel"></div>
         <div id="house_points_controls">
             <button id="hp_reset">${L("Сбросить баллы", "Reset points")}</button>
@@ -2586,8 +2830,15 @@ jQuery(async () => {
     maybeAutoStartQuiz();
 
     eventSource.on(event_types.CHARACTER_MESSAGE_RENDERED, (messageId) => {
+        extractInfo(messageId);
         onMessageRendered(messageId);
+        stampInfo(messageId);
     });
+    // cards are not part of the message, so they are drawn again whenever the chat is redrawn
+    for (const type of ["CHAT_CHANGED", "MESSAGE_SWIPED", "MESSAGE_UPDATED", "MESSAGE_EDITED", "MESSAGE_DELETED", "MORE_MESSAGES_LOADED"]) {
+        if (event_types[type]) eventSource.on(event_types[type], () => setTimeout(renderAllInfo, 100));
+    }
+    setTimeout(renderAllInfo, 500);
 
     eventSource.on(event_types.MESSAGE_SENT, onUserSpell);
     eventSource.on(event_types.GENERATION_STARTED, onGenerationStarted);
