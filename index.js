@@ -1474,7 +1474,7 @@ function spellGrade(score) {
 }
 
 const TRACE_WIDE = 32;
-const TRACE_NARROW = 8;
+const TRACE_NARROW = 14;
 
 // 0..100: how much of the line was covered and how little the wand strayed from it
 function scoreTrace(guide, stroke) {
@@ -1491,8 +1491,8 @@ function scoreTrace(guide, stroke) {
             }
         }
         const half = (TRACE_WIDE - (TRACE_WIDE - TRACE_NARROW) * t) / 2;
-        const full = Math.max(3, half * 0.4);
-        const none = half + 6;
+        const full = Math.max(6, half * 0.5);
+        const none = half + 14;
         return Math.max(0, Math.min(1, (none - distance) / (none - full)));
     };
     const average = (points, list) => points.reduce((sum, p) => sum + credit(p, list), 0) / points.length;
@@ -1630,8 +1630,9 @@ function forceSpell(name) {
 
 // Walks the drawn line along the figure from its start: the wand has to move the right way, in order.
 // A short slip is forgiven, a detour, a shortcut or the reverse direction is not.
-const DETOUR_LIMIT = 30; // how far the wand may travel off the path in one go
-const AHEAD = 45; // how far along the figure the next point is looked for
+const DETOUR_LIMIT = 45; // how far the wand may travel off the path in one go
+const ORDER_REACH = 30; // how far from the line still counts as following it
+const AHEAD = 70; // how far along the figure the next point is looked for
 
 function followOrder(guide, line) {
     let length = 0;
@@ -1643,7 +1644,7 @@ function followOrder(guide, line) {
     let off = 0;
     for (let i = 0; i < line.length; i++) {
         const p = line[i];
-        const reach = (TRACE_WIDE - (TRACE_WIDE - TRACE_NARROW) * (p.t ?? 0)) / 2 + 10;
+        const reach = ORDER_REACH; // the direction check does not narrow: neatness is what the score is for
         let best = -1;
         let distance = reach;
         for (let k = Math.max(0, reached - back); k <= Math.min(guide.length - 1, reached + ahead); k++) {
@@ -2842,7 +2843,7 @@ function createPanel() {
     const wrapper = document.createElement("div");
     wrapper.id = "house_points_wrapper";
     wrapper.innerHTML = `
-        <button id="house_points_header">${L("Баллы факультетов", "House Points")} <small>6.17</small> <span id="hp_toggle">▾</span></button>
+        <button id="house_points_header">${L("Баллы факультетов", "House Points")} <small>6.17.1</small> <span id="hp_toggle">▾</span></button>
         <div id="house_points_panel"></div>
         <div id="house_points_controls">
             <button id="hp_reset">${L("Сбросить баллы", "Reset points")}</button>

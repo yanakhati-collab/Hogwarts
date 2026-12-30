@@ -391,7 +391,7 @@ html.hp_theme_hufflepuff { --hpt-letter:"П"; }
 
 /* The spell corridor narrows while the timer runs; keep in step with TRACE_WIDE and TRACE_NARROW */
 #hp_trace .hp_guide { stroke-width: 32; animation: hp_narrow linear forwards; }
-@keyframes hp_narrow { from { stroke-width: 32; } to { stroke-width: 8; } }
+@keyframes hp_narrow { from { stroke-width: 32; } to { stroke-width: 14; } }
 
 /* Unforgivable Curses: hold or tap instead of drawing */
 #hp_trace.hp_force { -webkit-user-select: none; user-select: none; }
