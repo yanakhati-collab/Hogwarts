@@ -388,3 +388,7 @@ html.hp_theme_hufflepuff { --hpt-letter:"П"; }
 .hpi-owl::after { content: ""; position: absolute; right: 12px; top: -14px; width: 20px; height: 42px; background: var(--i-acc); -webkit-mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2048%22%3E%3Cpath%20d%3D%22M4%2044C10%2030%208%2014%2020%202c4%2014-2%2028-13%2034M6%2040L18%208M10%2030l8-6M12%2022l7-6%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%20stroke-linecap%3D%22round%22/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2048%22%3E%3Cpath%20d%3D%22M4%2044C10%2030%208%2014%2020%202c4%2014-2%2028-13%2034M6%2040L18%208M10%2030l8-6M12%2022l7-6%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%20stroke-linecap%3D%22round%22/%3E%3C/svg%3E") center / contain no-repeat; transform: rotate(24deg); }
 .hpi-pocket span::before { content: "✧ "; color: var(--i-acc); }
 #chat .hpi-card .hpi-calendar small { color: #241a0c !important; opacity: 1 !important; -webkit-text-fill-color: #241a0c !important; text-shadow: none !important; filter: none !important; font-weight: 700; }
+
+/* The spell corridor narrows while the timer runs; keep in step with TRACE_WIDE and TRACE_NARROW */
+#hp_trace .hp_guide { stroke-width: 32; animation: hp_narrow linear forwards; }
+@keyframes hp_narrow { from { stroke-width: 32; } to { stroke-width: 8; } }

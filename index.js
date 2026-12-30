@@ -1473,19 +1473,34 @@ function spellGrade(score) {
     return T("осечка: заклинание не вышло или сработало не так");
 }
 
+const TRACE_WIDE = 32;
+const TRACE_NARROW = 8;
+
 // 0..100: how much of the line was covered and how little the wand strayed from it
 function scoreTrace(guide, stroke) {
-    // full credit within 3 units of the line, nothing from 20 on: the further the wand strays, the less it counts
+    // The corridor narrows from WIDE to NARROW while the timer runs; t is 0..1, the moment a point was drawn.
+    // Early on the wand may stray a little, by the end it has to stay almost on the line.
     const credit = (a, list) => {
-        const distance = Math.min(...list.map((b) => Math.hypot(a.x - b.x, a.y - b.y)));
-        return Math.max(0, Math.min(1, (20 - distance) / 17));
+        let distance = Infinity;
+        let t = a.t ?? 0;
+        for (const b of list) {
+            const d = Math.hypot(a.x - b.x, a.y - b.y);
+            if (d < distance) {
+                distance = d;
+                t = a.t ?? b.t;
+            }
+        }
+        const half = (TRACE_WIDE - (TRACE_WIDE - TRACE_NARROW) * t) / 2;
+        const full = Math.max(3, half * 0.4);
+        const none = half + 6;
+        return Math.max(0, Math.min(1, (none - distance) / (none - full)));
     };
     const average = (points, list) => points.reduce((sum, p) => sum + credit(p, list), 0) / points.length;
     const line = [];
     for (let i = 1; i < stroke.length; i++) {
         const a = stroke[i - 1], b = stroke[i];
         const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 4));
-        for (let k = 0; k < steps; k++) line.push({ x: a.x + ((b.x - a.x) * k) / steps, y: a.y + ((b.y - a.y) * k) / steps });
+        for (let k = 0; k < steps; k++) line.push({ x: a.x + ((b.x - a.x) * k) / steps, y: a.y + ((b.y - a.y) * k) / steps, t: a.t });
     }
     if (!line.length) return 0;
     const covered = average(guide, line);
@@ -1500,7 +1515,7 @@ function traceSpell([name, , path]) {
         modal.innerHTML = `
             <div id="hp_quiz_box">
                 <div id="hp_quiz_title">${T(name)}!</div>
-                <div id="hp_quiz_question">${L("Веди палочкой от светлой точки по контуру, не отрывая.", "Trace the line from the bright dot without lifting your wand.")}</div>
+                <div id="hp_quiz_question">${L("Веди палочкой от светлой точки по контуру, не отрывая. Дорожка сужается, поторопись.", "Trace the line from the bright dot without lifting your wand. The path is narrowing, be quick.")}</div>
                 <div class="hp_timer"><i></i></div>
                 <svg id="hp_trace" viewBox="0 0 300 300">
                     <path class="hp_guide" d="${path}"/><circle class="hp_start" r="10"/><polyline class="hp_ink" points=""/>
@@ -1518,15 +1533,20 @@ function traceSpell([name, , path]) {
         let stroke = null;
         let score = null;
         const point = (e) => new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+        const timed = ({ x, y }) => ({ x, y, t: elapsed() });
         const draw = () => svg.querySelector(".hp_ink").setAttribute("points", stroke.map((p) => `${p.x},${p.y}`).join(" "));
         // the longer the movement, the more time; lower these numbers to make it harder
         const seconds = 2 + length / 220;
         const bar = modal.querySelector(".hp_timer i");
         bar.style.animationDuration = `${seconds}s`;
+        guidePath.style.animationDuration = `${seconds}s`;
+        const opened = performance.now();
+        const elapsed = () => Math.min(1, (performance.now() - opened) / (seconds * 1000));
         const finish = () => {
             if (score !== null || !svg.isConnected) return;
             clearTimeout(timer);
             bar.style.animationPlayState = "paused";
+            guidePath.style.animationPlayState = "paused";
             score = stroke ? scoreTrace(guide, stroke) : 0;
             modal.querySelector("#hp_quiz_reveal").textContent = `${score}%, ${spellGrade(score)}`;
             modal.querySelector("#hp_spell_done").textContent = L("Дальше", "Next");
@@ -1535,11 +1555,11 @@ function traceSpell([name, , path]) {
         svg.addEventListener("pointerdown", (e) => {
             if (score !== null) return;
             svg.setPointerCapture(e.pointerId);
-            stroke = [point(e)];
+            stroke = [timed(point(e))];
         });
         svg.addEventListener("pointermove", (e) => {
             if (!stroke || score !== null) return;
-            stroke.push(point(e));
+            stroke.push(timed(point(e)));
             draw();
         });
         svg.addEventListener("pointerup", () => {
@@ -2602,7 +2622,7 @@ function createPanel() {
     const wrapper = document.createElement("div");
     wrapper.id = "house_points_wrapper";
     wrapper.innerHTML = `
-        <button id="house_points_header">${L("Баллы факультетов", "House Points")} <small>6.13.1</small> <span id="hp_toggle">▾</span></button>
+        <button id="house_points_header">${L("Баллы факультетов", "House Points")} <small>6.14</small> <span id="hp_toggle">▾</span></button>
         <div id="house_points_panel"></div>
         <div id="house_points_controls">
             <button id="hp_reset">${L("Сбросить баллы", "Reset points")}</button>

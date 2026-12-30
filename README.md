@@ -2,7 +2,7 @@
 
 A Harry Potter roleplay extension for SillyTavern: house points, sorting, wands, timetable, spells, mini-games, story events and an in-chat infoblock. The interface is available in **English** and **Russian**.
 
-Author: **Jaskier** · Version 6.13.0
+Author: **Jaskier** · Version 6.14.0
 
 ## Installation
 
@@ -54,7 +54,7 @@ Everything else is in the floating House Points panel.
 - Time can follow the story automatically, or move by a fixed number of minutes per bot reply.
 
 ### Spells, games and events
-- Trace a spell with your wand; the accuracy decides how it turns out.
+- Trace a spell with your wand while the path narrows; the accuracy decides how it turns out.
 - Potion brewing and Mandrake mini-games.
 - Story events, rolled by hand or appearing on their own.
 
