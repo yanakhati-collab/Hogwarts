@@ -858,7 +858,16 @@ function createSwitch() {
     const host = document.getElementById("extensions_settings2") || document.getElementById("extensions_settings");
     if (!host || document.getElementById("hp_enabled")) return;
     const box = document.createElement("div");
-    box.innerHTML = `<label class="checkbox_label"><input type="checkbox" id="hp_enabled" /> <span>Баллы факультетов (ГП): включить расширение</span></label>`;
+    box.innerHTML = `
+        <div class="inline-drawer">
+            <div class="inline-drawer-toggle inline-drawer-header">
+                <b>Баллы факультетов</b>
+                <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
+            </div>
+            <div class="inline-drawer-content">
+                <label class="checkbox_label"><input type="checkbox" id="hp_enabled" /> <span>Включить расширение</span></label>
+            </div>
+        </div>`;
     host.appendChild(box);
     const input = box.querySelector("input");
     input.checked = isEnabled();
@@ -2204,7 +2213,7 @@ function createPanel() {
     const wrapper = document.createElement("div");
     wrapper.id = "house_points_wrapper";
     wrapper.innerHTML = `
-        <button id="house_points_header">Баллы факультетов <small>6.8.2</small> <span id="hp_toggle">▾</span></button>
+        <button id="house_points_header">Баллы факультетов <small>6.8.3</small> <span id="hp_toggle">▾</span></button>
         <div id="house_points_panel"></div>
         <div id="house_points_controls">
             <button id="hp_reset">Сбросить баллы</button>
