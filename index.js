@@ -1,5 +1,15 @@
 import { extension_settings, getContext } from "../../../extensions.js";
 import { saveSettingsDebounced, eventSource, event_types } from "../../../../script.js";
+import { EN } from "./en.js";
+
+// ---------- Language: Russian is the source, en.js holds the English ----------
+
+const isEn = () => extension_settings.house_points_tracker?.lang === "en";
+const L = (ru, en) => (isEn() ? en : ru);
+const T = (text) => (isEn() ? EN[text] ?? text : text);
+// back to the stored Russian value when the player saves a form filled in English
+const untranslate = (text) => (isEn() ? Object.keys(EN).find((k) => EN[k].toLowerCase() === text.toLowerCase()) ?? text : text);
+const translateTrait = (trait) => String(trait ?? "").split("; ").map(T).join("; ");
 
 const MODULE_NAME = "house_points_tracker";
 
@@ -25,8 +35,6 @@ const HOUSE_GEMS = {
     ravenclaw: "#3d6fd1",
     hufflepuff: "#e8b72e",
 };
-
-const HOUSE_SHORT = { gryffindor: "Гриф", slytherin: "Слиз", ravenclaw: "Когт", hufflepuff: "Пуфф" };
 
 const HOUSE_REVEAL_TEXT = {
     gryffindor: "Храбрость, что не ведает сомнений... Тебе одна дорога — в ГРИФФИНДОР!",
@@ -782,7 +790,7 @@ function stripTags(messageText) {
 // in message ids, counting the player's messages too: about three bot replies
 const REPEAT_WINDOW = 6;
 // "ещё десять очков" is a new award, "ещё раз повторяю" is not
-const EXTRA_WORDS = /(?:ещ[её](?!\s+раз)|дополнительно)[^.!?\n]{0,25}?(?:\d|минус|плюс|пять|десять|двадцать|тридцать|сорок|пятьдесят|очк|балл)/i;
+const EXTRA_WORDS = /\b(?:another|additional|extra)\b[^.!?\n]{0,25}?(?:\d|five|ten|fifteen|twenty|thirty|forty|fifty|point)|(?:\d|five|ten|fifteen|twenty|thirty|forty|fifty)\s+more\s+points?|(?:ещ[её](?!\s+раз)|дополнительно)[^.!?\n]{0,25}?(?:\d|минус|плюс|пять|десять|двадцать|тридцать|сорок|пятьдесят|очк|балл)/i;
 
 // Takes [house, value] pairs, returns { house: total } without the ones already counted
 function countAwards(data, messageId, pairs, text, messageName = "") {
@@ -810,8 +818,8 @@ function countAwards(data, messageId, pairs, text, messageName = "") {
 function offerRepeat(messageId, skipped, messageName) {
     const chatId = getChatId();
     let used = false;
-    const list = Object.entries(skipped).map(([h, v]) => `${v > 0 ? "+" : ""}${v} ${HOUSE_LABELS[h]}`).join(", ");
-    window.toastr?.info(`${list}. Если это новые баллы, нажми сюда`, "Повтор не засчитан", {
+    const list = Object.entries(skipped).map(([h, v]) => `${v > 0 ? "+" : ""}${v} ${T(HOUSE_LABELS[h])}`).join(", ");
+    window.toastr?.info(L(`${list}. Если это новые баллы, нажми сюда`, `${list}. If these are new points, tap here`), L("Повтор не засчитан", "Repeat not counted"), {
         timeOut: 12000,
         onclick: () => {
             if (used || !isEnabled() || getChatId() !== chatId) return;
@@ -858,20 +866,44 @@ function createSwitch() {
     const host = document.getElementById("extensions_settings2") || document.getElementById("extensions_settings");
     if (!host || document.getElementById("hp_enabled")) return;
     const box = document.createElement("div");
+    box.id = "hp_switch";
     box.innerHTML = `
         <div class="inline-drawer">
             <div class="inline-drawer-toggle inline-drawer-header">
-                <b>Баллы факультетов</b>
+                <b></b>
                 <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
             </div>
             <div class="inline-drawer-content">
-                <label class="checkbox_label"><input type="checkbox" id="hp_enabled" /> <span>Включить расширение</span></label>
+                <label class="checkbox_label"><input type="checkbox" id="hp_enabled" /> <span></span></label>
+                <label>Язык / Language<select id="hp_lang" class="text_pole"><option value="ru">Русский</option><option value="en">English</option></select></label>
             </div>
         </div>`;
     host.appendChild(box);
-    const input = box.querySelector("input");
+    const input = box.querySelector("#hp_enabled");
     input.checked = isEnabled();
     input.addEventListener("change", () => setEnabled(input.checked));
+    const lang = box.querySelector("#hp_lang");
+    lang.value = isEn() ? "en" : "ru";
+    lang.addEventListener("change", () => setLanguage(lang.value));
+    labelSwitch();
+}
+
+function labelSwitch() {
+    const box = document.getElementById("hp_switch");
+    if (!box) return;
+    box.querySelector("b").textContent = L("Баллы факультетов", "House Points");
+    box.querySelector(".checkbox_label span").textContent = L("Включить расширение", "Enable extension");
+}
+
+function setLanguage(lang) {
+    ensureSettings().lang = lang;
+    saveSettingsDebounced();
+    labelSwitch();
+    autoStatus = "";
+    if (!isEnabled()) return;
+    removeEverything();
+    createPanel();
+    setSpellPrompt();
 }
 
 function onMessageRendered(messageId) {
@@ -916,7 +948,7 @@ function onMessageRendered(messageId) {
                 data.eventsCounter = 0;
                 data.eventsNext = randomInt(6, 16);
                 updatePrompt();
-                window.toastr?.info(roll.text, roll.canon ? "Ивент (канон)" : "Ивент");
+                window.toastr?.info(T(roll.text), roll.canon ? L("Ивент (канон)", "Event (canon)") : L("Ивент", "Event"));
             }
             savePoints();
         }
@@ -943,7 +975,7 @@ function onMessageRendered(messageId) {
             message.extra.hp_analyzed = true;
             getContext().saveChat();
             savePoints();
-            window.toastr?.info(entries.map(([h, v]) => `${v > 0 ? "+" : ""}${v} ${HOUSE_LABELS[h]}`).join(", "), "Баллы факультетов");
+            window.toastr?.info(entries.map(([h, v]) => `${v > 0 ? "+" : ""}${v} ${T(HOUSE_LABELS[h])}`).join(", "), L("Баллы факультетов", "House Points"));
         }
     }
     if (!found && newTime === null) return;
@@ -967,6 +999,12 @@ function onMessageRendered(messageId) {
 
 // ---------- Auto mode: a model reads the roleplay ----------
 
+const ANALYST_PROMPT_EN = `You keep score in a Harry Potter roleplay. Read the excerpt and judge ONLY the last reply, the earlier ones are context.
+1. minutes: how much in-game time passed during the last reply (a whole number of minutes; a short dialogue is 2-10).
+2. points: house points, only if a professor or prefect directly awarded or took points in the last reply. Otherwise an empty object. Repeats, reminders and retellings of points already announced ("I said minus ten") do not count.
+3. reason: what the points are for, up to 8 words, or an empty string.
+Answer with JSON only, no explanations: {"minutes":5,"points":{"gryffindor":10,"slytherin":-5},"reason":""}`;
+
 const ANALYST_PROMPT = `Ты ведёшь учёт в ролевой по миру Гарри Поттера. Прочитай отрывок и оцени ТОЛЬКО последний ответ, предыдущие нужны для контекста.
 1. minutes: сколько игрового времени прошло за последний ответ (целое число минут; короткий диалог это 2-10).
 2. points: баллы факультетов, только если в последнем ответе преподаватель или староста прямо начислил или снял баллы. Иначе пустой объект. Повторы, напоминания и пересказ уже объявленных баллов («я сказал, минус десять») не считаются.
@@ -981,12 +1019,12 @@ async function askModel(transcript) {
     const profile = ensureSettings().profile;
     if (profile) {
         const reply = await context.ConnectionManagerRequestService.sendRequest(profile, [
-            { role: "system", content: ANALYST_PROMPT },
+            { role: "system", content: L(ANALYST_PROMPT, ANALYST_PROMPT_EN) },
             { role: "user", content: transcript },
         ], 1500);
         return reply.content;
     }
-    return context.generateRaw({ prompt: transcript, systemPrompt: ANALYST_PROMPT, responseLength: 1500 });
+    return context.generateRaw({ prompt: transcript, systemPrompt: L(ANALYST_PROMPT, ANALYST_PROMPT_EN), responseLength: 1500 });
 }
 
 // Undo the previous reading of the same message (swipe or "read again")
@@ -1005,11 +1043,11 @@ async function analyze(messageId, use = { time: true, points: true }) {
     if (!message || message.is_user || analyzing || !isEnabled()) return;
     analyzing = true;
     const chatId = context.chatId;
-    autoStatus = "Модель читает ролку…";
+    autoStatus = L("Модель читает ролку…", "The model is reading the roleplay…");
     renderPanel();
     try {
         const transcript = context.chat.slice(Math.max(0, messageId - 3), messageId + 1)
-            .map((m, i, all) => `${i === all.length - 1 ? "ПОСЛЕДНИЙ ОТВЕТ. " : ""}${m.name}: ${String(m.mes).replace(TAG_REGEX, "").replace(TIME_REGEX, "")}`)
+            .map((m, i, all) => `${i === all.length - 1 ? L("ПОСЛЕДНИЙ ОТВЕТ. ", "LAST REPLY. ") : ""}${m.name}: ${String(m.mes).replace(TAG_REGEX, "").replace(TIME_REGEX, "")}`)
             .join("\n\n");
         const answer = await askModel(transcript);
         if (getContext().chatId !== chatId || !isEnabled()) return; // switched chat or turned off meanwhile
@@ -1028,17 +1066,17 @@ async function analyze(messageId, use = { time: true, points: true }) {
         data.time = (data.time + record.minutes) % 10080;
         for (const [h, v] of Object.entries(record.points)) data.points[h] += v;
         data.lastAuto = tagged ? { ...tagged, minutes: tagged.minutes + record.minutes } : record;
-        const parts = Object.entries(record.points).map(([h, v]) => `${v > 0 ? "+" : ""}${v} ${HOUSE_LABELS[h]}`);
+        const parts = Object.entries(record.points).map(([h, v]) => `${v > 0 ? "+" : ""}${v} ${T(HOUSE_LABELS[h])}`);
         if (parts.length && json.reason) parts.push(`(${json.reason})`);
-        if (record.minutes) parts.push(`+${record.minutes} мин`);
-        autoStatus = parts.join(", ") || "Без изменений";
+        if (record.minutes) parts.push(`+${record.minutes} ${L("мин", "min")}`);
+        autoStatus = parts.join(", ") || L("Без изменений", "No changes");
         message.extra ??= {};
         message.extra.hp_analyzed = true;
         context.saveChat();
         savePoints();
     } catch (error) {
         console.error("[House Points] auto mode failed", error);
-        autoStatus = "Не получилось прочитать: проверь подключение (подробности в F12)";
+        autoStatus = L("Не получилось прочитать: проверь подключение (подробности в F12)", "Could not read it: check the connection (details in F12)");
     } finally {
         analyzing = false;
         renderPanel();
@@ -1056,10 +1094,10 @@ function autoControls() {
     const profiles = getContext().extensionSettings?.connectionManager?.profiles || [];
     const options = profiles.map((p) => `<option value="${esc(p.id)}" ${p.id === settings.profile ? "selected" : ""}>${esc(p.name)}</option>`).join("");
     return `
-        <label class="hp_check"><input type="checkbox" id="hp_auto" ${settings.auto ? "checked" : ""} /> Авто: модель читает ролку и считает время и баллы</label>
+        <label class="hp_check"><input type="checkbox" id="hp_auto" ${settings.auto ? "checked" : ""} /> ${L("Авто: модель читает ролку и считает время и баллы", "Auto: the model reads the roleplay and tracks time and points")}</label>
         ${settings.auto ? `
-        <select id="hp_profile"><option value="">Текущее подключение</option>${options}</select>
-        <div class="hp_actions"><button id="hp_read">Прочитать сейчас</button>${getChatData().lastAuto ? `<button id="hp_undo">Отменить</button>` : ""}</div>
+        <select id="hp_profile"><option value="">${L("Текущее подключение", "Current connection")}</option>${options}</select>
+        <div class="hp_actions"><button id="hp_read">${L("Прочитать сейчас", "Read now")}</button>${getChatData().lastAuto ? `<button id="hp_undo">${L("Отменить", "Undo")}</button>` : ""}</div>
         ${autoStatus ? `<div class="hp_status">${esc(autoStatus)}</div>` : ""}` : ""}`;
 }
 
@@ -1075,7 +1113,7 @@ function bindAutoControls() {
     document.getElementById("hp_read")?.addEventListener("click", () => analyze(lastBotMessageId()));
     document.getElementById("hp_undo")?.addEventListener("click", () => {
         revertAuto(getChatData());
-        autoStatus = "Отменено";
+        autoStatus = L("Отменено", "Undone");
         savePoints();
     });
 }
@@ -1131,15 +1169,15 @@ const SPELLS = [
 
 // A spell counts as cast when it is quoted, shouted, said in a dialogue line,
 // stands as its own sentence, or comes with a casting verb in the same sentence
-const CAST_WORDS = /произн|колд|наколд|взмах|прошепт|шепч|шепн|крикн|выкрик|воскликн|сказал|говор|применя|применил|использ|палочк|заклинани|заклял|чары/i;
+const CAST_WORDS = /\bcast|\bincant|\bwand|\bspell|\bwhisper|\bshout|\byell|\bsaid\b|\bsays\b|flick|swish|произн|колд|наколд|взмах|прошепт|шепч|шепн|крикн|выкрик|воскликн|сказал|говор|применя|применил|использ|палочк|заклинани|заклял|чары/i;
 
 function findSpell(text) {
     return knownSpell(text) || unknownSpell(String(text || ""));
 }
 
 function unknownSpell(text) {
-    const shout = text.match(/["«“„]\s*([А-ЯЁ][а-яё]{3,}(?:\s+[А-Яа-яЁё]{3,})?)\s*!+\s*["»”“]/);
-    if (!shout || !/палочк|заклинани|заклял|колду/i.test(text)) return undefined;
+    const shout = text.match(/["«“„]\s*([А-ЯЁA-Z][а-яёa-z]{3,}(?:\s+[А-Яа-яЁёA-Za-z]{3,})?)\s*!+\s*["»”“]/);
+    if (!shout || !/палочк|заклинани|заклял|колду|\bwand|\bspell|\bcast/i.test(text)) return undefined;
     return [shout[1], "", "M70 220C40 90 150 40 210 90C260 140 190 210 140 170C100 130 150 90 180 130L240 240"];
 }
 
@@ -1147,8 +1185,8 @@ function knownSpell(text) {
     const clean = String(text || "").replace(/[*_]/g, "");
     const quoted = (clean.match(/«[^»]*»|“[^”]*”|„[^“]*“|"[^"]*"/g) || []).join(" ");
     const sentences = clean.split(/(?<=[.!?…\n])\s*/);
-    return SPELLS.find(([, pattern]) => {
-        const word = `(?<![а-яёa-z])(?:${pattern})(?![а-яёa-z])`;
+    return SPELLS.find(([name, pattern]) => {
+        const word = `(?<![а-яёa-z])(?:${pattern}|${EN[name].toLowerCase()})(?![а-яёa-z])`;
         const has = (str, re = word) => new RegExp(re, "i").test(str);
         return has(quoted)
             || has(clean, `${word}[^.?\\n]{0,12}!`)
@@ -1176,14 +1214,15 @@ const MISHAPS = {
 function mishap(kind, score) {
     if (score >= 70) return "";
     const list = MISHAPS[kind][score >= 45 ? "weak" : "fail"];
-    return `Обязательное негативное последствие, покажи его в сцене: ${list[Math.floor(Math.random() * list.length)]}.`;
+    const what = T(list[Math.floor(Math.random() * list.length)]);
+    return L(`Обязательное негативное последствие, покажи его в сцене: ${what}.`, `A mandatory negative consequence, show it in the scene: ${what}.`);
 }
 
 function spellGrade(score) {
-    if (score >= 90) return "блестяще: заклинание вышло сильнее обычного";
-    if (score >= 70) return "удачно: заклинание сработало как надо";
-    if (score >= 45) return "слабо: эффект неполный или короткий";
-    return "осечка: заклинание не вышло или сработало не так";
+    if (score >= 90) return T("блестяще: заклинание вышло сильнее обычного");
+    if (score >= 70) return T("удачно: заклинание сработало как надо");
+    if (score >= 45) return T("слабо: эффект неполный или короткий");
+    return T("осечка: заклинание не вышло или сработало не так");
 }
 
 // 0..100: how much of the line was covered and how little the wand strayed from it
@@ -1212,14 +1251,14 @@ function traceSpell([name, , path]) {
         const modal = getModal();
         modal.innerHTML = `
             <div id="hp_quiz_box">
-                <div id="hp_quiz_title">${name}!</div>
-                <div id="hp_quiz_question">Веди палочкой от светлой точки по контуру, не отрывая.</div>
+                <div id="hp_quiz_title">${T(name)}!</div>
+                <div id="hp_quiz_question">${L("Веди палочкой от светлой точки по контуру, не отрывая.", "Trace the line from the bright dot without lifting your wand.")}</div>
                 <div class="hp_timer"><i></i></div>
                 <svg id="hp_trace" viewBox="0 0 300 300">
                     <path class="hp_guide" d="${path}"/><circle class="hp_start" r="10"/><polyline class="hp_ink" points=""/>
                 </svg>
                 <div id="hp_quiz_reveal"></div>
-                <div class="hp_actions"><button id="hp_spell_done">Пропустить</button></div>
+                <div class="hp_actions"><button id="hp_spell_done">${L("Пропустить", "Skip")}</button></div>
             </div>`;
         const svg = modal.querySelector("#hp_trace");
         const guidePath = svg.querySelector(".hp_guide");
@@ -1242,7 +1281,7 @@ function traceSpell([name, , path]) {
             bar.style.animationPlayState = "paused";
             score = stroke ? scoreTrace(guide, stroke) : 0;
             modal.querySelector("#hp_quiz_reveal").textContent = `${score}%, ${spellGrade(score)}`;
-            modal.querySelector("#hp_spell_done").textContent = "Дальше";
+            modal.querySelector("#hp_spell_done").textContent = L("Дальше", "Next");
         };
         const timer = setTimeout(finish, seconds * 1000);
         svg.addEventListener("pointerdown", (e) => {
@@ -1277,10 +1316,10 @@ function setSpellPrompt() {
     const lines = [];
     if (ensureSettings().spells !== false) {
         if (data.spell?.text) lines.push(data.spell.text);
-        else if (data.spell) lines.push(`{{user}} колдует «${data.spell.name}», точность ${data.spell.score}%, ${spellGrade(data.spell.score)}. ${data.spell.mishap ?? ""} Опиши результат именно так, не называя цифр.`);
+        else if (data.spell) lines.push(L(`{{user}} колдует «${data.spell.name}», точность ${data.spell.score}%, ${spellGrade(data.spell.score)}. ${data.spell.mishap ?? ""} Опиши результат именно так, не называя цифр.`, `{{user}} casts "${T(data.spell.name)}", accuracy ${data.spell.score}%, ${spellGrade(data.spell.score)}. ${data.spell.mishap ?? ""} Describe exactly this result without naming numbers.`));
         data.luck ??= Math.floor(Math.random() * 101);
-        lines.push(`Если другой персонаж колдует в этом ответе, его удача ${data.luck}%, ${spellGrade(data.luck)}.${data.luck < 45 ? " У него должна случиться неприятная осечка." : ""} Цифры в тексте не называй.`);
-        lines.push("Покажи, как на результат заклинания реагируют окружающие (одноклассники, профессор, друзья) — смех, аплодисменты, подколка, неодобрение и т.п., — а не только голый итог самого заклинания.");
+        lines.push(L(`Если другой персонаж колдует в этом ответе, его удача ${data.luck}%, ${spellGrade(data.luck)}.${data.luck < 45 ? " У него должна случиться неприятная осечка." : ""} Цифры в тексте не называй.`, `If another character casts a spell in this reply, their luck is ${data.luck}%, ${spellGrade(data.luck)}.${data.luck < 45 ? " They must suffer an unpleasant misfire." : ""} Do not name numbers in the text.`));
+        lines.push(L("Покажи, как на результат заклинания реагируют окружающие (одноклассники, профессор, друзья) — смех, аплодисменты, подколка, неодобрение и т.п., — а не только голый итог самого заклинания.", "Show how those around react to the spell (classmates, the professor, friends): laughter, applause, teasing, disapproval and so on, not just the bare result."));
     }
     getContext().setExtensionPrompt("hp_spell", lines.join("\n"), 1, 1);
 }
@@ -1335,7 +1374,7 @@ function onNpcSpell(messageId) {
     if (!isEnabled() || !message || message.is_user || messageId === 0 || ensureSettings().spells === false) return;
     const spell = findSpell(message.mes);
     const luck = getChatData().luck;
-    if (spell && luck !== undefined) window.toastr?.info(`${luck}%, ${spellGrade(luck)}`, `${message.name}: ${spell[0]}`);
+    if (spell && luck !== undefined) window.toastr?.info(`${luck}%, ${spellGrade(luck)}`, `${message.name}: ${T(spell[0])}`);
 }
 
 // ---------- Era and starting points ----------
@@ -1414,12 +1453,12 @@ function openEventRoll() {
     const modal = getModal();
     modal.innerHTML = `
         <div id="hp_quiz_box">
-            <div id="hp_quiz_title">${roll.canon ? "Ивент (канон)" : "Ивент"}</div>
-            <div id="hp_quiz_question">${esc(roll.text)}</div>
+            <div id="hp_quiz_title">${roll.canon ? L("Ивент (канон)", "Event (canon)") : L("Ивент", "Event")}</div>
+            <div id="hp_quiz_question">${esc(T(roll.text))}</div>
             <div class="hp_actions">
-                <button id="hp_event_use">Внести в сцену</button>
-                <button id="hp_event_reroll">Перебросить</button>
-                <button id="hp_quiz_cancel">Отмена</button>
+                <button id="hp_event_use">${L("Внести в сцену", "Add to the scene")}</button>
+                <button id="hp_event_reroll">${L("Перебросить", "Reroll")}</button>
+                <button id="hp_quiz_cancel">${L("Отмена", "Cancel")}</button>
             </div>
         </div>`;
     document.getElementById("hp_event_use").addEventListener("click", () => {
@@ -1435,12 +1474,19 @@ function openEventRoll() {
 
 function generationStatus(year, start) {
     const course = year - start + 1;
+    if (isEn()) return course < 1 ? "not at Hogwarts yet" : course > 7 ? "already left Hogwarts" : `in year ${course}`;
     if (course < 1) return "ещё не поступили в Хогвартс";
     if (course > 7) return "уже окончили Хогвартс";
     return `учатся на ${course} курсе`;
 }
 
 function eraLines(year) {
+    if (isEn()) {
+        const en = GENERATIONS.map(([name, start]) => `${T(name)}: ${generationStatus(year, start)}`);
+        if (year === 1997) en.push("This year Harry, Ron and Hermione did not return to Hogwarts");
+        if (year >= currentSchoolYear()) en.push("This is the present day: Voldemort is long defeated and the Muggle world around is modern");
+        return en;
+    }
     const lines = GENERATIONS.map(([name, start]) => `${name}: ${generationStatus(year, start).replace(/(учатся|поступили|окончили)/, (w) => (name === "Том Реддл" ? { учатся: "учится", поступили: "поступил", окончили: "окончил" }[w] : w))}`);
     if (year === 1997) lines.push("В этом году Гарри, Рон и Гермиона не вернулись в Хогвартс");
     if (year >= currentSchoolYear()) lines.push("Это наши дни: Волдеморт давно побеждён, а у магглов вокруг современный мир");
@@ -1455,22 +1501,22 @@ function currentSchoolYear() {
 
 function openEraSelect() {
     const current = getChatData().year;
-    const groups = GENERATIONS.map(([name, start]) => `<optgroup label="${name}">
-        ${[1, 2, 3, 4, 5, 6, 7].map((c) => `<option value="${start + c - 1}">${c} курс (${start + c - 1})</option>`).join("")}
-        <option value="${start - 3}">ещё не поступили (${start - 3})</option>
-        <option value="${start + 8}">выпустились (${start + 8})</option>
+    const groups = GENERATIONS.map(([name, start]) => `<optgroup label="${T(name)}">
+        ${[1, 2, 3, 4, 5, 6, 7].map((c) => `<option value="${start + c - 1}">${L(`${c} курс`, `Year ${c}`)} (${start + c - 1})</option>`).join("")}
+        <option value="${start - 3}">${L("ещё не поступили", "not at school yet")} (${start - 3})</option>
+        <option value="${start + 8}">${L("выпустились", "graduated")} (${start + 8})</option>
     </optgroup>`).join("");
     const modal = getModal();
     modal.innerHTML = `
         <div id="hp_quiz_box">
-            <div id="hp_quiz_title">Время действия</div>
-            <label>Кто и где сейчас<select id="hp_era_preset"><option value="">выбери момент</option><option value="${currentSchoolYear()}">Наши дни (${currentSchoolYear()}/${currentSchoolYear() + 1})</option>${groups}</select></label>
-            <label>Учебный год начинается в сентябре<input id="hp_era_year" type="number" min="1890" max="2100" value="${current ?? ""}" placeholder="например, 1996" /></label>
+            <div id="hp_quiz_title">${L("Время действия", "Era")}</div>
+            <label>${L("Кто и где сейчас", "Who is where now")}<select id="hp_era_preset"><option value="">${L("выбери момент", "pick a moment")}</option><option value="${currentSchoolYear()}">${L("Наши дни", "Present day")} (${currentSchoolYear()}/${currentSchoolYear() + 1})</option>${groups}</select></label>
+            <label>${L("Учебный год начинается в сентябре", "The school year starts in September of")}<input id="hp_era_year" type="number" min="1890" max="2100" value="${current ?? ""}" placeholder="${L("например, 1996", "e.g. 1996")}" /></label>
             <div id="hp_quiz_question"></div>
             <div class="hp_actions">
-                <button id="hp_era_save">Сохранить</button>
-                <button id="hp_era_none">Не указывать</button>
-                <button id="hp_quiz_cancel">Отмена</button>
+                <button id="hp_era_save">${L("Сохранить", "Save")}</button>
+                <button id="hp_era_none">${L("Не указывать", "Leave unset")}</button>
+                <button id="hp_quiz_cancel">${L("Отмена", "Cancel")}</button>
             </div>
         </div>`;
     const input = document.getElementById("hp_era_year");
@@ -1513,13 +1559,13 @@ function openPointsStart() {
     const modal = getModal();
     modal.innerHTML = `
         <div id="hp_quiz_box">
-            <div id="hp_quiz_title">С чего начнём год?</div>
-            <div id="hp_quiz_question">Баллы факультетов в этом чате. Нынешние баллы будут заменены.</div>
+            <div id="hp_quiz_title">${L("С чего начнём год?", "How do we start the year?")}</div>
+            <div id="hp_quiz_question">${L("Баллы факультетов в этом чате. Нынешние баллы будут заменены.", "House points in this chat. Current points will be replaced.")}</div>
             <div id="hp_quiz_options">
-                <button class="hp_quiz_opt" id="hp_points_zero">Начать с нуля</button>
-                <button class="hp_quiz_opt" id="hp_points_random">Год уже идёт: раздать случайно</button>
+                <button class="hp_quiz_opt" id="hp_points_zero">${L("Начать с нуля", "Start from zero")}</button>
+                <button class="hp_quiz_opt" id="hp_points_random">${L("Год уже идёт: раздать случайно", "The year is under way: deal at random")}</button>
             </div>
-            <button id="hp_quiz_cancel">Оставить как есть</button>
+            <button id="hp_quiz_cancel">${L("Оставить как есть", "Keep as is")}</button>
         </div>`;
     document.getElementById("hp_points_zero").addEventListener("click", () => { setStartingPoints(false); closeQuizModal(); });
     document.getElementById("hp_points_random").addEventListener("click", () => { setStartingPoints(true); closeQuizModal(); });
@@ -1543,12 +1589,12 @@ function openGame(title, hint, seconds, setup) {
         const modal = getModal();
         modal.innerHTML = `
             <div id="hp_quiz_box">
-                <div id="hp_quiz_title">${title}</div>
+                <div id="hp_quiz_title">${T(title)}</div>
                 <div id="hp_quiz_question">${hint}</div>
                 <div class="hp_timer"><i></i></div>
                 <div class="hp_stage"></div>
                 <div id="hp_quiz_reveal"></div>
-                <div class="hp_actions"><button id="hp_spell_done">Пропустить</button></div>
+                <div class="hp_actions"><button id="hp_spell_done">${L("Пропустить", "Skip")}</button></div>
             </div>`;
         const stage = modal.querySelector(".hp_stage");
         const bar = modal.querySelector(".hp_timer i");
@@ -1561,7 +1607,7 @@ function openGame(title, hint, seconds, setup) {
             stop();
             bar.style.animationPlayState = "paused";
             modal.querySelector("#hp_quiz_reveal").textContent = `${score}%, ${gameGrade(score)}`;
-            modal.querySelector("#hp_spell_done").textContent = "Дальше";
+            modal.querySelector("#hp_spell_done").textContent = L("Дальше", "Next");
         };
         stop = setup(stage, done);
         const watcher = new MutationObserver(() => {
@@ -1576,21 +1622,21 @@ function openGame(title, hint, seconds, setup) {
 }
 
 function gameGrade(score) {
-    if (score >= 90) return "превосходно";
-    if (score >= 70) return "хорошо";
-    if (score >= 45) return "посредственно, с изъяном";
-    return "провал";
+    if (score >= 90) return T("превосходно");
+    if (score >= 70) return T("хорошо");
+    if (score >= 45) return T("посредственно, с изъяном");
+    return T("провал");
 }
 
 function potionGame([name, , need]) {
     const got = Object.fromEntries(Object.keys(need).map((k) => [k, 0]));
     const total = Object.values(need).reduce((a, b) => a + b, 0);
-    return openGame(name, "Двигай котёл и лови только то, что в рецепте. Успей за 12 секунд.", 12, (stage, done) => {
+    return openGame(name, L("Двигай котёл и лови только то, что в рецепте. Успей за 12 секунд.", "Move the cauldron and catch only what the recipe needs. You have 12 seconds."), 12, (stage, done) => {
         stage.innerHTML = `<div class="hp_recipe"></div><div class="hp_field"><div class="hp_cauldron hp_img_pot"></div><div class="hp_cauldron hp_front_pot hp_img_pot"></div></div>`;
         const field = stage.querySelector(".hp_field");
         const pots = stage.querySelectorAll(".hp_cauldron"); // back and front, items fall between them
         const list = () => {
-            stage.querySelector(".hp_recipe").textContent = Object.entries(need).map(([k, n]) => `${INGREDIENTS[k]} ${k} ${got[k]}/${n}`).join("   ");
+            stage.querySelector(".hp_recipe").textContent = Object.entries(need).map(([k, n]) => `${INGREDIENTS[k]} ${T(k)} ${got[k]}/${n}`).join("   ");
         };
         list();
         let box = field.getBoundingClientRect();
@@ -1654,7 +1700,7 @@ function potionGame([name, , need]) {
 }
 
 function mandrakeGame() {
-    return openGame("Мандрагора", "Зажми листья и тяни вверх ровно. Дёрнешь резко, она заорёт. На всё 6 секунд.", 6, (stage, done) => {
+    return openGame(L("Мандрагора", "Mandrake"), L("Зажми листья и тяни вверх ровно. Дёрнешь резко, она заорёт. На всё 6 секунд.", "Hold the leaves and pull up steadily. Yank and it screams. You have 6 seconds."), 6, (stage, done) => {
         stage.innerHTML = `
             <div class="hp_meter"><i></i></div>
             <div class="hp_bed"><div class="hp_tray hp_img_tray"></div><div class="hp_plant hp_img_calm"></div><div class="hp_tray hp_front hp_img_tray"></div></div>`;
@@ -1707,6 +1753,11 @@ function findGame(text) {
     if (acts(/варю|варить|сварить|сварю|начина|приступ|бросаю|кидаю|добавля|помешива|готовлю/, /зель|котёл|котел|котл|бальзам|амортенц|напиток/)) {
         return { kind: "potion", recipe: RECIPES.find(([, p]) => new RegExp(p).test(t)) || RECIPES[Math.floor(Math.random() * RECIPES.length)] };
     }
+    if (acts(/pull|drag|repot|tug|yank|grab/, /mandrake/)) return { kind: "herb" };
+    if (acts(/brew|start|begin|add|stir|throw|drop|prepar|mak/, /potion|cauldron|draught|amortentia/)) {
+        const english = RECIPES.find(([name]) => t.includes(EN[name].toLowerCase()));
+        return { kind: "potion", recipe: english || RECIPES[Math.floor(Math.random() * RECIPES.length)] };
+    }
     return null;
 }
 
@@ -1714,8 +1765,11 @@ async function playGame(game) {
     const potion = game.kind === "potion";
     const score = await (potion ? potionGame(game.recipe) : mandrakeGame());
     if (score === null) return null;
-    const what = potion ? `варит «${game.recipe[0]}»` : "выдёргивает мандрагору";
-    return { score, text: `{{user}} ${what}: результат ${score}%, ${gameGrade(score)}. ${mishap(game.kind, score)} Опиши исход именно так, не называя цифр.` };
+    const what = potion
+        ? L(`варит «${game.recipe[0]}»`, `brews "${T(game.recipe[0])}"`)
+        : L("выдёргивает мандрагору", "pulls up a Mandrake");
+    const tail = mishap(game.kind, score);
+    return { score, text: L(`{{user}} ${what}: результат ${score}%, ${gameGrade(score)}. ${tail} Опиши исход именно так, не называя цифр.`, `{{user}} ${what}: result ${score}%, ${gameGrade(score)}. ${tail} Describe exactly this outcome without naming numbers.`) };
 }
 
 // ---------- Wand ----------
@@ -1775,7 +1829,7 @@ function esc(v) {
 }
 
 function defaultTrait(wood, core) {
-    return [WOODS[wood], CORES[core]].filter(Boolean).join("; ");
+    return [WOODS[wood], CORES[core]].filter(Boolean).join("; "); // stored in Russian, shown through translateTrait
 }
 
 function getModal() {
@@ -1793,20 +1847,20 @@ function openWandMenu() {
     const modal = getModal();
     const card = wand ? `
         <div class="hp_wand_card">
-            <b>${esc(wand.wood)}, ${esc(wand.core.toLowerCase())}</b>
-            <div>${esc(wand.length)} дюймов, ${esc(wand.flex)}</div>
-            <p>${esc(wand.trait)}</p>
+            <b>${esc(T(wand.wood))}, ${esc(T(wand.core).toLowerCase())}</b>
+            <div>${esc(wand.length)} ${L("дюймов", "inches")}, ${esc(T(wand.flex))}</div>
+            <p>${esc(translateTrait(wand.trait))}</p>
         </div>` : "";
     modal.innerHTML = `
         <div id="hp_quiz_box">
-            <div id="hp_quiz_title">Волшебная палочка</div>
-            ${card || `<div id="hp_quiz_question">Палочки пока нет. Пусть её подберёт Олливандер, или опиши свою.</div>`}
+            <div id="hp_quiz_title">${L("Волшебная палочка", "Wand")}</div>
+            ${card || `<div id="hp_quiz_question">${L("Палочки пока нет. Пусть её подберёт Олливандер, или опиши свою.", "No wand yet. Let Ollivander choose one, or describe your own.")}</div>`}
             <div id="hp_quiz_options">
-                <button class="hp_quiz_opt" id="hp_wand_test">Подобрать у Олливандера</button>
-                <button class="hp_quiz_opt" id="hp_wand_edit">${wand ? "Изменить" : "Указать самой"}</button>
-                ${wand ? `<button class="hp_quiz_opt" id="hp_wand_remove">Убрать палочку</button>` : ""}
+                <button class="hp_quiz_opt" id="hp_wand_test">${L("Подобрать у Олливандера", "Visit Ollivander")}</button>
+                <button class="hp_quiz_opt" id="hp_wand_edit">${wand ? L("Изменить", "Edit") : L("Указать самой", "Describe my own")}</button>
+                ${wand ? `<button class="hp_quiz_opt" id="hp_wand_remove">${L("Убрать палочку", "Remove wand")}</button>` : ""}
             </div>
-            <button id="hp_quiz_cancel">Закрыть</button>
+            <button id="hp_quiz_cancel">${L("Закрыть", "Close")}</button>
         </div>`;
     document.getElementById("hp_wand_test").addEventListener("click", () => wandStep(0, {}));
     document.getElementById("hp_wand_edit").addEventListener("click", openWandForm);
@@ -1832,12 +1886,12 @@ function wandStep(step, result) {
     const modal = getModal();
     modal.innerHTML = `
         <div id="hp_quiz_box">
-            <div id="hp_quiz_title">У Олливандера, ${step + 1} из ${WAND_QUESTIONS.length}</div>
-            <div id="hp_quiz_question">${q.text}</div>
+            <div id="hp_quiz_title">${L("У Олливандера", "At Ollivander's")}, ${step + 1} ${L("из", "of")} ${WAND_QUESTIONS.length}</div>
+            <div id="hp_quiz_question">${T(q.text)}</div>
             <div id="hp_quiz_options">
-                ${q.options.map(([text], i) => `<button class="hp_quiz_opt" data-idx="${i}">${text}</button>`).join("")}
+                ${q.options.map(([text], i) => `<button class="hp_quiz_opt" data-idx="${i}">${T(text)}</button>`).join("")}
             </div>
-            <button id="hp_quiz_cancel">Отмена</button>
+            <button id="hp_quiz_cancel">${L("Отмена", "Cancel")}</button>
         </div>`;
     modal.querySelectorAll(".hp_quiz_opt").forEach((btn) => {
         btn.addEventListener("click", () => wandStep(step + 1, { ...result, ...q.options[btn.dataset.idx][1] }));
@@ -1847,26 +1901,26 @@ function wandStep(step, result) {
 
 function openWandForm() {
     const w = getChatData().wand || { wood: "", core: "", length: "11", flex: "упругая", trait: "" };
-    const list = (id, items) => `<datalist id="${id}">${items.map((i) => `<option value="${i}"></option>`).join("")}</datalist>`;
+    const list = (id, items) => `<datalist id="${id}">${items.map((i) => `<option value="${T(i)}"></option>`).join("")}</datalist>`;
     const modal = getModal();
     modal.innerHTML = `
         <div id="hp_quiz_box">
-            <div id="hp_quiz_title">Своя палочка</div>
-            <label>Древесина<input id="hp_w_wood" list="hp_l_wood" value="${esc(w.wood)}" placeholder="выбери или впиши свою" /></label>
-            <label>Сердцевина<input id="hp_w_core" list="hp_l_core" value="${esc(w.core)}" placeholder="выбери или впиши свою" /></label>
-            <label>Длина в дюймах<input id="hp_w_length" value="${esc(w.length)}" /></label>
-            <label>Гибкость<input id="hp_w_flex" list="hp_l_flex" value="${esc(w.flex)}" /></label>
-            <label>Особенность<textarea id="hp_w_trait" rows="4" placeholder="Например: искрит, когда хозяйка врёт. Если оставить пустым, подставится по древесине и сердцевине">${esc(w.trait)}</textarea></label>
+            <div id="hp_quiz_title">${L("Своя палочка", "Your own wand")}</div>
+            <label>${L("Древесина", "Wood")}<input id="hp_w_wood" list="hp_l_wood" value="${esc(T(w.wood))}" placeholder="${L("выбери или впиши свою", "pick one or type your own")}" /></label>
+            <label>${L("Сердцевина", "Core")}<input id="hp_w_core" list="hp_l_core" value="${esc(T(w.core))}" placeholder="${L("выбери или впиши свою", "pick one or type your own")}" /></label>
+            <label>${L("Длина в дюймах", "Length in inches")}<input id="hp_w_length" value="${esc(w.length)}" /></label>
+            <label>${L("Гибкость", "Flexibility")}<input id="hp_w_flex" list="hp_l_flex" value="${esc(T(w.flex))}" /></label>
+            <label>${L("Особенность", "Trait")}<textarea id="hp_w_trait" rows="4" placeholder="${L("Например: искрит, когда хозяйка врёт. Если оставить пустым, подставится по древесине и сердцевине", "E.g. sparks when its owner lies. Leave empty to fill it from the wood and core")}">${esc(translateTrait(w.trait))}</textarea></label>
             ${list("hp_l_wood", Object.keys(WOODS))}${list("hp_l_core", Object.keys(CORES))}${list("hp_l_flex", FLEXES)}
             <div class="hp_actions">
-                <button id="hp_w_save">Сохранить палочку</button>
-                <button id="hp_quiz_cancel">Отмена</button>
+                <button id="hp_w_save">${L("Сохранить палочку", "Save wand")}</button>
+                <button id="hp_quiz_cancel">${L("Отмена", "Cancel")}</button>
             </div>
         </div>`;
     document.getElementById("hp_w_save").addEventListener("click", () => {
         const val = (id) => document.getElementById(id).value.trim();
-        const wood = val("hp_w_wood");
-        const core = val("hp_w_core");
+        const wood = untranslate(val("hp_w_wood"));
+        const core = untranslate(val("hp_w_core"));
         if (!wood || !core) {
             document.getElementById(wood ? "hp_w_core" : "hp_w_wood").focus();
             return;
@@ -1874,8 +1928,8 @@ function openWandForm() {
         getChatData().wand = {
             wood, core,
             length: val("hp_w_length") || "11",
-            flex: val("hp_w_flex") || "упругая",
-            trait: val("hp_w_trait") || defaultTrait(wood, core),
+            flex: untranslate(val("hp_w_flex") || T("упругая")),
+            trait: val("hp_w_trait").split("; ").map(untranslate).join("; ") || defaultTrait(wood, core),
         };
         savePoints();
         openWandMenu();
@@ -1889,49 +1943,68 @@ function updatePrompt() {
     const data = getChatData();
     const lines = [];
     if (settings.inject !== false) {
-        if (data.assignedHouse) lines.push(`Факультет {{user}}: ${HOUSE_LABELS[data.assignedHouse]}.`);
-        lines.push(`Курс {{user}}: ${data.course}.`);
-        if (data.year) lines.push(`Время действия: ${data.year}/${data.year + 1} учебный год. ${eraLines(data.year).join(". ")}. Строго соблюдай это: не выводи в сцену учеников, которых в это время нет в Хогвартсе.`);
         const w = data.wand;
         const t = timetableStatus(data);
+        const given = (data.awards || []).map((a) => `${T(HOUSE_LABELS[a.house])} ${a.value > 0 ? "+" : ""}${a.value}`);
+        const era = data.year ? eraLines(data.year).join(". ") : "";
+        if (isEn()) {
+            if (data.assignedHouse) lines.push(`{{user}}'s house: ${T(HOUSE_LABELS[data.assignedHouse])}.`);
+            lines.push(`{{user}}'s year: ${data.course}.`);
+            if (data.year) lines.push(`Time period: the ${data.year}/${data.year + 1} school year. ${era}. Follow this strictly: do not bring into the scene students who are not at Hogwarts at this time.`);
+            lines.push(`In-game time: ${formatTime(data.time)}. On the timetable now: ${t.now}. Next: ${t.next}.`);
+            lines.push("House points are awarded to and taken from any of the four houses, not only {{user}}'s: follow what NPCs of every house do in the story (answering in class, breaking rules, helping another student, a brave deed and so on), not only {{user}}. When a professor or prefect awards or takes points, whatever the house and whoever's actions, you must add the matching tag at the end of the reply: [GRYFFINDOR +10], [SLYTHERIN -5], [RAVENCLAW +10] or [HUFFLEPUFF +5]. One reply may carry several tags if several houses gain or lose points at once. Show how those around react: the house cheers or protests, rivals gloat or scowl, particular students may comment aloud.");
+            if (given.length) lines.push(`These points are already counted in recent replies: ${given.join(", ")}. If a character repeats or recalls them, do not add a tag.`);
+            lines.push("If noticeably much time passed in the scene, add a tag with the new time at the end of the reply, as [TIME Tue 14:30].");
+            if (w) lines.push(`{{user}}'s wand: ${T(w.wood)}, ${T(w.core)}, ${w.length} inches, ${T(w.flex)}. Trait: ${translateTrait(w.trait)}.`);
+            if (data.pendingEvent) lines.push(`A story event for the coming scene (unfold it naturally right now, do not announce it separately, show how the characters around react): ${T(data.pendingEvent)}`);
+        } else {
+        if (data.assignedHouse) lines.push(`Факультет {{user}}: ${T(HOUSE_LABELS[data.assignedHouse])}.`);
+        lines.push(`Курс {{user}}: ${data.course}.`);
+        if (data.year) lines.push(`Время действия: ${data.year}/${data.year + 1} учебный год. ${era}. Строго соблюдай это: не выводи в сцену учеников, которых в это время нет в Хогвартсе.`);
         lines.push(`Игровое время: ${formatTime(data.time)}. Сейчас по расписанию: ${t.now}. Дальше: ${t.next}.`);
         lines.push("Баллы факультетов начисляются и снимаются любому из четырёх факультетов, а не только факультету {{user}}: отслеживай по ходу сюжета действия NPC любого факультета (ответ у доски, нарушение правил, помощь другому ученику, геройский поступок и т.д.), а не только действия {{user}}. Когда преподаватель или староста начисляет или снимает баллы — неважно, какому факультету и за чьи действия, — обязательно добавь в конце ответа соответствующий тег: [GRYFFINDOR +10], [SLYTHERIN -5], [RAVENCLAW +10] или [HUFFLEPUFF +5]. За один ответ можно добавить несколько тегов, если баллы получают/теряют сразу несколько факультетов. Обязательно покажи, как на это реагируют окружающие: свой факультет радуется или возмущается, соперники злорадствуют или мрачнеют, конкретные ученики могут прокомментировать вслух, — а не просто сухой факт начисления.");
-        const given = (data.awards || []).map((a) => `${HOUSE_LABELS[a.house]} ${a.value > 0 ? "+" : ""}${a.value}`);
         if (given.length) lines.push(`Эти баллы уже учтены в недавних ответах: ${given.join(", ")}. Если персонаж повторяет или напоминает о них, тег не добавляй.`);
         lines.push("Если в сцене прошло заметно много времени, добавь в конце ответа тег с новым временем в формате [TIME Вт 14:30].");
         if (w) lines.push(`Палочка {{user}}: ${w.wood}, ${w.core}, ${w.length} дюймов, ${w.flex}. Особенность: ${w.trait}.`);
         if (data.pendingEvent) lines.push(`Сюжетный ивент на ближайшую сцену (естественно разверни его прямо сейчас, не объявляй отдельным сообщением, покажи, как на него реагируют окружающие персонажи): ${data.pendingEvent}`);
+        }
     }
     getContext().setExtensionPrompt(PROMPT_KEY, lines.join("\n"), 1, 4);
 }
 
 // ---------- Timetable ----------
 
-const DAYS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
+const DAYS_RU = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
+const DAYS_EN = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const DAY_PATTERN = [...DAYS_RU, ...DAYS_EN].join("|");
+const dayName = (i) => L(DAYS_RU[i], DAYS_EN[i]);
+// either language is accepted, whatever is selected now
+const dayIndex = (name) => [DAYS_RU, DAYS_EN].map((list) => list.findIndex((d) => d.toLowerCase() === name.toLowerCase())).find((i) => i >= 0);
 const LESSON_MIN = 60;
-const TIME_REGEX = /\[\s*TIME\s+(Пн|Вт|Ср|Чт|Пт|Сб|Вс)\s+([01]?\d|2[0-3]):([0-5]\d)\s*\]/gi;
+const TIME_REGEX = new RegExp(`\\[\\s*TIME\\s+(${DAY_PATTERN})\\s+([01]?\\d|2[0-3]):([0-5]\\d)\\s*\\]`, "gi");
 const MEALS = [["Завтрак", 480, 540], ["Обед", 750, 840], ["Ужин", 1140, 1200]];
 
 function defaultSchedule(course) {
     const S = ["09:00", "10:15", "11:30", "14:00", "15:15"];
-    const T = "Трансфигурация", Z = "Заклинания", P = "Зельеварение", D = "Защита от Тёмных искусств",
-        H = "Травология", I = "История магии", M = "Уход за магическими существами", R = "Прорицания", F = "Полёты на метле";
+    const [Tr, Z, P, D, H, I, M, R, F] = isEn()
+        ? ["Transfiguration", "Charms", "Potions", "Defence Against the Dark Arts", "Herbology", "History of Magic", "Care of Magical Creatures", "Divination", "Flying"]
+        : ["Трансфигурация", "Заклинания", "Зельеварение", "Защита от Тёмных искусств", "Травология", "История магии", "Уход за магическими существами", "Прорицания", "Полёты на метле"];
     let week;
-    if (course <= 2) week = [[T, Z, I, H], [P, P, D], [Z, H, T, course === 1 ? F : I], [D, T, I], [P, Z, H]];
-    else if (course <= 5) week = [[T, Z, I, M, R], [P, P, D], [Z, H, T, R], [D, T, I, M], [P, Z, H]];
-    else week = [[T, "", Z, D], [P, P, "", H], ["", Z, T], [D, D, "", P], [T, "", H, Z]];
+    if (course <= 2) week = [[Tr, Z, I, H], [P, P, D], [Z, H, Tr, course === 1 ? F : I], [D, Tr, I], [P, Z, H]];
+    else if (course <= 5) week = [[Tr, Z, I, M, R], [P, P, D], [Z, H, Tr, R], [D, Tr, I, M], [P, Z, H]];
+    else week = [[Tr, "", Z, D], [P, P, "", H], ["", Z, Tr], [D, D, "", P], [Tr, "", H, Z]];
     const lines = [];
-    week.forEach((day, d) => day.forEach((name, i) => name && lines.push(`${DAYS[d]} ${S[i]} ${name}`)));
-    lines.push("Ср 23:00 Астрономия");
-    if (course === 6) lines.push("Сб 10:15 Трансгрессия");
+    week.forEach((day, d) => day.forEach((name, i) => name && lines.push(`${dayName(d)} ${S[i]} ${name}`)));
+    lines.push(L("Ср 23:00 Астрономия", "Wed 23:00 Astronomy"));
+    if (course === 6) lines.push(L("Сб 10:15 Трансгрессия", "Sat 10:15 Apparition"));
     return lines.join("\n");
 }
 
 function parseSchedule(text) {
     return text.split("\n").map((line) => {
-        const m = line.trim().match(/^(Пн|Вт|Ср|Чт|Пт|Сб|Вс)\s+([01]?\d|2[0-3])[:.]([0-5]\d)\s+(.+)$/i);
+        const m = line.trim().match(new RegExp(`^(${DAY_PATTERN})\\s+([01]?\\d|2[0-3])[:.]([0-5]\\d)\\s+(.+)$`, "i"));
         if (!m) return null;
-        const day = DAYS.findIndex((d) => d.toLowerCase() === m[1].toLowerCase());
+        const day = dayIndex(m[1]);
         return { at: day * 1440 + Number(m[2]) * 60 + Number(m[3]), name: m[4] };
     }).filter(Boolean).sort((a, b) => a.at - b.at);
 }
@@ -1940,12 +2013,12 @@ function parseSchedule(text) {
 function formatTime(t) {
     const hh = String(Math.floor((t % 1440) / 60)).padStart(2, "0");
     const mm = String(t % 60).padStart(2, "0");
-    return `${DAYS[Math.floor(t / 1440)]} ${hh}:${mm}`;
+    return `${dayName(Math.floor(t / 1440))} ${hh}:${mm}`;
 }
 
 function formatSpan(min) {
     const d = Math.floor(min / 1440), h = Math.floor((min % 1440) / 60), m = min % 60;
-    return [d && `${d} д`, h && `${h} ч`, !d && m && `${m} мин`].filter(Boolean).join(" ");
+    return [d && `${d} ${L("д", "d")}`, h && `${h} ${L("ч", "h")}`, !d && m && `${m} ${L("мин", "min")}`].filter(Boolean).join(" ");
 }
 
 function timetableStatus(data) {
@@ -1955,13 +2028,13 @@ function timetableStatus(data) {
     const current = lessons.find((l) => t >= l.at && t < l.at + LESSON_MIN);
     const meal = MEALS.find(([, from, to]) => day >= from && day < to);
     let now;
-    if (current) now = `${current.name}, ещё ${formatSpan(current.at + LESSON_MIN - t)}`;
-    else if (meal) now = meal[0];
-    else if (day >= 1320 || day < 420) now = "Ночь, отбой";
-    else now = "Свободное время";
+    if (current) now = `${current.name}, ${L("ещё", "left:")} ${formatSpan(current.at + LESSON_MIN - t)}`;
+    else if (meal) now = T(meal[0]);
+    else if (day >= 1320 || day < 420) now = L("Ночь, отбой", "Night, lights out");
+    else now = L("Свободное время", "Free time");
     const next = lessons.find((l) => l.at > t) || lessons[0];
     const wait = next ? (next.at - t + 10080) % 10080 : 0;
-    return { now, next: next ? `${next.name} через ${formatSpan(wait || 10080)}` : "уроков нет" };
+    return { now, next: next ? `${next.name} ${L("через", "in")} ${formatSpan(wait || 10080)}` : L("уроков нет", "no lessons") };
 }
 
 function shiftTime(minutes) {
@@ -1975,14 +2048,14 @@ function openTimetable() {
     const modal = getModal();
     modal.innerHTML = `
         <div id="hp_quiz_box">
-            <div id="hp_quiz_title">Расписание, ${data.course} курс</div>
-            <label>Сейчас в игре<input id="hp_t_now" value="${formatTime(data.time)}" /></label>
-            <label>Минут проходит за один ответ бота<input id="hp_t_step" type="number" min="0" max="240" value="${data.step}" /></label>
-            <label>Уроки по одному в строке: день, время, предмет<textarea id="hp_t_list" rows="10">${esc(data.schedule ?? defaultSchedule(data.course))}</textarea></label>
+            <div id="hp_quiz_title">${L(`Расписание, ${data.course} курс`, `Timetable, year ${data.course}`)}</div>
+            <label>${L("Сейчас в игре", "In-game time now")}<input id="hp_t_now" value="${formatTime(data.time)}" /></label>
+            <label>${L("Минут проходит за один ответ бота", "Minutes passing per bot reply")}<input id="hp_t_step" type="number" min="0" max="240" value="${data.step}" /></label>
+            <label>${L("Уроки по одному в строке: день, время, предмет", "One lesson per line: day, time, subject")}<textarea id="hp_t_list" rows="10">${esc(data.schedule ?? defaultSchedule(data.course))}</textarea></label>
             <div class="hp_actions">
-                <button id="hp_t_save">Сохранить</button>
-                <button id="hp_t_default">Вернуть стандартное</button>
-                <button id="hp_quiz_cancel">Отмена</button>
+                <button id="hp_t_save">${L("Сохранить", "Save")}</button>
+                <button id="hp_t_default">${L("Вернуть стандартное", "Restore default")}</button>
+                <button id="hp_quiz_cancel">${L("Отмена", "Cancel")}</button>
             </div>
         </div>`;
     document.getElementById("hp_t_save").addEventListener("click", () => {
@@ -2022,6 +2095,24 @@ function pointsFromText(text, ownHouse) {
         const value = Number(m[1]) || NUMBER_WORDS[m[1]];
         found.push([house, minus ? -value : value]);
     }
+    return [...found, ...englishPoints(text, ownHouse)];
+}
+
+const ENGLISH_NUMBERS = { five: 5, ten: 10, fifteen: 15, twenty: 20, thirty: 30, forty: 40, fifty: 50 };
+
+// "Ten points to Gryffindor!", "Slytherin loses 5 points"
+function englishPoints(text, ownHouse) {
+    const found = [];
+    const amount = new RegExp(`\\b(\\d{1,3}|${Object.keys(ENGLISH_NUMBERS).join("|")})\\s+(?:more\\s+)?(?:house\\s+)?points?\\b`);
+    for (const sentence of String(text || "").toLowerCase().split(/[.!?…\n]+/)) {
+        const m = sentence.match(amount);
+        if (!m || /\bif\b|would have|could have/.test(sentence)) continue;
+        const house = HOUSES.find((h) => sentence.includes(h)) || (/your house/.test(sentence) ? ownHouse : null);
+        if (!house) continue;
+        const minus = /\bfrom\b|\blos|\btak|\btook\b|deduct|minus|dock|penal/.test(sentence);
+        const value = Number(m[1]) || ENGLISH_NUMBERS[m[1]];
+        found.push([house, minus ? -value : value]);
+    }
     return found;
 }
 
@@ -2053,8 +2144,8 @@ function buildNav() {
         if (!toggle || toggle.querySelector(".hp_nav")) continue;
         const label = document.createElement("span");
         label.className = "hp_nav";
-        label.title = `${name}: ${hint}`;
-        label.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg><b>${name}</b>`;
+        label.title = `${T(name)}: ${T(hint)}`;
+        label.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg><b>${T(name)}</b>`;
         toggle.appendChild(label);
     }
 }
@@ -2073,6 +2164,14 @@ function applyTheme() {
     root.classList.toggle("hp_names", !!ensureSettings().names);
     buildNav();
 }
+
+// Little house animals under the hourglasses
+const HOUSE_ICONS = {
+    gryffindor: '<path d="M16 2l4 3 5-1 1 5 4 3-2 5 1 5-5 2-3 5-5-2-5 2-3-5-5-2 1-5-2-5 4-3 1-5 5 1z"/><path d="M10 12l1-3 3 1.5h4l3-1.5 1 3v5c0 4-3 7-6 7s-6-3-6-7z"/><path d="M13 15h.1M19 15h.1M14 19l2 1.5 2-1.5M16 20.5V22"/>',
+    slytherin: '<path d="M20 8C17 3 7 4 7 10s17 5 17 13-13 9-18 4c3 1 12 2 13-3s-16-5-16-14S14-.5 22 4"/><path d="M22 4c3-1 6 1 6 3s-3 4-6 3l-2-2z"/><path d="M24 6.5h.1M28 8l3 1m-1-.3l1 2.3"/>',
+    ravenclaw: '<path d="M16 12c-2-5-7-8-14-8 1 3 2 4 4 5-2 0-3 0-4-.5 1 3 3 4.500 5 5-1.500 0-2.500 0-3.500-.3 2 3.500 5 4.500 9 4l-3 9 6.500-4 6.500 4-3-9c4 .5 7-.5 9-4-1 .3-2 .3-3.500.3 2-.5 4-2 5-5-1 .5-2 .5-4 .5 2-1 3-2 4-5-7 0-12 3-14 8z"/><path d="M13.500 10c0-4 5-5 6-2l-3 1"/>',
+    hufflepuff: '<path d="M8 8C3 4 2 10 6 12c-2 4-1 8 2 11l8 7 8-7c3-3 4-7 2-11 4-2 3-8-2-4-5-3-11-3-16 0z"/><path d="M12 8c-3 5-3 10 0 15M20 8c3 5 3 10 0 15M11 16h.1M21 16h.1M14 26h4l-2 2z"/>',
+};
 
 // A Great Hall style hourglass; level is 0..1 of the lower bulb
 function hourglass(id, level) {
@@ -2102,10 +2201,10 @@ function renderPanel() {
     const max = Math.max(50, ...HOUSES.map((h) => data.points[h]));
 
     const glasses = HOUSES.map((h) => `
-        <div class="hp_glass${h === house ? " hp_mine" : ""}" style="--gem:${HOUSE_GEMS[h]}" title="${HOUSE_LABELS[h]}">
+        <div class="hp_glass${h === house ? " hp_mine" : ""}" style="--gem:${HOUSE_GEMS[h]}" title="${T(HOUSE_LABELS[h])}">
             ${hourglass(h, Math.max(0, Math.min(1, data.points[h] / max)))}
             <span class="hp-score">${data.points[h]}</span>
-            <span class="hp-name">${HOUSE_SHORT[h]}</span>
+            <svg class="hp-beast" viewBox="0 0 32 32" role="img" aria-label="${T(HOUSE_LABELS[h])}">${HOUSE_ICONS[h]}</svg>
         </div>`).join("");
 
     const wand = data.wand;
@@ -2113,42 +2212,42 @@ function renderPanel() {
     panel.innerHTML = `
         <div id="hp_glasses">${glasses}</div>
         <div class="hp_line">
-            <span>${house ? HOUSE_LABELS[house] : "Факультет не выбран"}</span>
-            <span><button id="hp_resort" title="Тест Шляпы">🎩</button><button id="hp_manual" title="Выбрать факультет вручную">✎</button></span>
+            <span>${house ? T(HOUSE_LABELS[house]) : L("Факультет не выбран", "No house yet")}</span>
+            <span><button id="hp_resort" title="${L("Тест Шляпы", "Sorting quiz")}">🎩</button><button id="hp_manual" title="${L("Выбрать факультет вручную", "Choose a house by hand")}">✎</button></span>
         </div>
         <div class="hp_line">
-            <span>${data.course} курс <small>${data.courseMode === "trio" ? "как у трио" : "свой"}</small></span>
-            <button id="hp_course_edit" title="Изменить курс">✎</button>
+            <span>${L(`${data.course} курс`, `Year ${data.course}`)} <small>${data.courseMode === "trio" ? L("как у трио", "same as the trio") : L("свой", "custom")}</small></span>
+            <button id="hp_course_edit" title="${L("Изменить курс", "Change year")}">✎</button>
         </div>
         <div class="hp_line">
-            <span>${wand ? `${esc(wand.wood)}, ${esc(wand.core.toLowerCase())}` : "Палочка не выбрана"}${wand ? `<small class="hp_trait">${esc(wand.trait)}</small>` : ""}</span>
-            <button id="hp_wand" title="Волшебная палочка">🪄</button>
+            <span>${wand ? `${esc(T(wand.wood))}, ${esc(T(wand.core).toLowerCase())}` : L("Палочка не выбрана", "No wand yet")}${wand ? `<small class="hp_trait">${esc(translateTrait(wand.trait))}</small>` : ""}</span>
+            <button id="hp_wand" title="${L("Волшебная палочка", "Wand")}">🪄</button>
         </div>
         <div class="hp_line">
             <span>${formatTime(data.time)}: ${esc(tt.now)}<small class="hp_trait">${esc(tt.next)}</small></span>
-            <button id="hp_timetable" title="Расписание">📜</button>
+            <button id="hp_timetable" title="${L("Расписание", "Timetable")}">📜</button>
         </div>
         <div class="hp_actions">
-            <button data-shift="15">+15 мин</button><button data-shift="60">+1 ч</button><button data-shift="1440">+1 день</button>
+            <button data-shift="15">+15 ${L("мин", "min")}</button><button data-shift="60">+1 ${L("ч", "h")}</button><button data-shift="1440">+1 ${L("день", "day")}</button>
         </div>
         ${autoControls()}
         <div class="hp_line">
-            <span>${data.year ? `${data.year}/${data.year + 1} год` : "Эпоха не указана"}</span>
-            <button id="hp_era" title="Время действия">⏳</button>
+            <span>${data.year ? `${data.year}/${data.year + 1} ${L("год", "")}` : L("Эпоха не указана", "Era not set")}</span>
+            <button id="hp_era" title="${L("Время действия", "Era")}">⏳</button>
         </div>
-        <div class="hp_actions"><button id="hp_points_start">Стартовые баллы</button><button id="hp_event_roll">🎲 Ивент</button></div>
-        <label class="hp_check"><input type="checkbox" id="hp_events_auto" ${ensureSettings().eventsAuto ? "checked" : ""} /> Авто-ивенты (сами, раз в случайное число постов)</label>
-        ${data.pendingEvent ? `<div class="hp_status">Ивент ждёт своей сцены: ${esc(data.pendingEvent)}</div>` : ""}
-        <label class="hp_check"><input type="checkbox" id="hp_spells" ${ensureSettings().spells !== false ? "checked" : ""} /> Мини-игры: чары, зелья, травы</label>
-        <div class="hp_actions"><button data-game="potion">🧪 Сварить зелье</button><button data-game="herb">🌿 Мандрагора</button></div>
-        <select id="hp_cast_name">${SPELLS.map(([n], i) => `<option value="${i}">${n}</option>`).join("")}</select>
-        <div class="hp_actions"><button id="hp_cast">Колдовать</button><button id="hp_practice">Потренироваться</button></div>
-        ${data.spell?.pending ? `<div class="hp_status">${data.spell.name || "Урок"}: ${data.spell.score}%. Теперь отправь сообщение.</div>` : ""}
-        <label class="hp_check">Тема</label>
-        <select id="hp_theme">${[["colors", "Цвета факультета"], ["off", "Без перекраски"]]
-            .map(([v, t]) => `<option value="${v}" ${themeMode() === v ? "selected" : ""}>${t}</option>`).join("")}</select>
-        <label class="hp_check"><input type="checkbox" id="hp_names" ${ensureSettings().names ? "checked" : ""} /> Хогвартские названия сверху</label>
-        <label class="hp_check"><input type="checkbox" id="hp_inject" ${ensureSettings().inject !== false ? "checked" : ""} /> Бот знает факультет, палочку и расписание</label>
+        <div class="hp_actions"><button id="hp_points_start">${L("Стартовые баллы", "Starting points")}</button><button id="hp_event_roll">🎲 ${L("Ивент", "Event")}</button></div>
+        <label class="hp_check"><input type="checkbox" id="hp_events_auto" ${ensureSettings().eventsAuto ? "checked" : ""} /> ${L("Авто-ивенты (сами, раз в случайное число постов)", "Auto events (every random number of posts)")}</label>
+        ${data.pendingEvent ? `<div class="hp_status">${L("Ивент ждёт своей сцены", "Event waiting for its scene")}: ${esc(T(data.pendingEvent))}</div>` : ""}
+        <label class="hp_check"><input type="checkbox" id="hp_spells" ${ensureSettings().spells !== false ? "checked" : ""} /> ${L("Мини-игры: чары, зелья, травы", "Mini-games: spells, potions, herbs")}</label>
+        <div class="hp_actions"><button data-game="potion">🧪 ${L("Сварить зелье", "Brew a potion")}</button><button data-game="herb">🌿 ${L("Мандрагора", "Mandrake")}</button></div>
+        <select id="hp_cast_name">${SPELLS.map(([n], i) => `<option value="${i}">${T(n)}</option>`).join("")}</select>
+        <div class="hp_actions"><button id="hp_cast">${L("Колдовать", "Cast")}</button><button id="hp_practice">${L("Потренироваться", "Practise")}</button></div>
+        ${data.spell?.pending ? `<div class="hp_status">${data.spell.name ? T(data.spell.name) : L("Урок", "Class")}: ${data.spell.score}%. ${L("Теперь отправь сообщение.", "Now send your message.")}</div>` : ""}
+        <label class="hp_check">${L("Тема", "Theme")}</label>
+        <select id="hp_theme">${[["colors", L("Цвета факультета", "House colours")], ["off", L("Без перекраски", "No recolouring")]]
+            .map(([v, label]) => `<option value="${v}" ${themeMode() === v ? "selected" : ""}>${label}</option>`).join("")}</select>
+        <label class="hp_check"><input type="checkbox" id="hp_names" ${ensureSettings().names ? "checked" : ""} /> ${L("Хогвартские названия сверху", "Hogwarts names on the top bar")}</label>
+        <label class="hp_check"><input type="checkbox" id="hp_inject" ${ensureSettings().inject !== false ? "checked" : ""} /> ${L("Бот знает факультет, палочку и расписание", "The bot knows your house, wand and timetable")}</label>
     `;
 
     document.getElementById("hp_resort").addEventListener("click", startQuiz);
@@ -2213,10 +2312,10 @@ function createPanel() {
     const wrapper = document.createElement("div");
     wrapper.id = "house_points_wrapper";
     wrapper.innerHTML = `
-        <button id="house_points_header">Баллы факультетов <small>6.8.4</small> <span id="hp_toggle">▾</span></button>
+        <button id="house_points_header">${L("Баллы факультетов", "House Points")} <small>6.9.1</small> <span id="hp_toggle">▾</span></button>
         <div id="house_points_panel"></div>
         <div id="house_points_controls">
-            <button id="hp_reset">Сбросить баллы</button>
+            <button id="hp_reset">${L("Сбросить баллы", "Reset points")}</button>
         </div>
     `;
     document.body.appendChild(wrapper);
@@ -2231,7 +2330,7 @@ function createPanel() {
     });
 
     document.getElementById("hp_reset").addEventListener("click", () => {
-        if (!confirm("Сбросить баллы факультетов для этого чата? (распределение сохранится)")) return;
+        if (!confirm(L("Сбросить баллы факультетов для этого чата? (распределение сохранится)", "Reset house points for this chat? (your sorting is kept)"))) return;
         const data = getChatData();
         data.points = emptyScore();
         data.lastAuto = null;
@@ -2254,12 +2353,12 @@ function openManualSelect() {
 
     modal.innerHTML = `
         <div id="hp_quiz_box">
-            <div id="hp_quiz_title">Задать факультет вручную</div>
-            <div id="hp_quiz_question">Выбери факультет напрямую, без теста (например, если он уже известен по сюжету):</div>
+            <div id="hp_quiz_title">${L("Задать факультет вручную", "Set your house")}</div>
+            <div id="hp_quiz_question">${L("Выбери факультет напрямую, без теста (например, если он уже известен по сюжету):", "Pick a house without the quiz (for example, if the story has already decided it):")}</div>
             <div id="hp_quiz_options">
-                ${HOUSES.map((h) => `<button class="hp_quiz_opt" data-house="${h}" style="border-left:4px solid ${HOUSE_COLORS[h]}">${HOUSE_LABELS[h]}</button>`).join("")}
+                ${HOUSES.map((h) => `<button class="hp_quiz_opt" data-house="${h}" style="border-left:4px solid ${HOUSE_COLORS[h]}">${T(HOUSE_LABELS[h])}</button>`).join("")}
             </div>
-            <button id="hp_quiz_cancel">Отмена</button>
+            <button id="hp_quiz_cancel">${L("Отмена", "Cancel")}</button>
         </div>
     `;
     modal.querySelectorAll(".hp_quiz_opt").forEach((btn) => {
@@ -2291,17 +2390,17 @@ function openCourseSelect() {
 
     modal.innerHTML = `
         <div id="hp_quiz_box">
-            <div id="hp_quiz_title">Курс обучения</div>
-            <div id="hp_quiz_question">Выбери, какой курс идёт в этом чате:</div>
+            <div id="hp_quiz_title">${L("Курс обучения", "School year")}</div>
+            <div id="hp_quiz_question">${L("Выбери, какой курс идёт в этом чате:", "Choose the year for this chat:")}</div>
             <div id="hp_quiz_options">
-                <button class="hp_quiz_opt" id="hp_course_trio">Как у золотой троицы (${trioCourse()} курс)</button>
-                <button class="hp_quiz_opt" id="hp_course_custom_toggle">Свой курс</button>
+                <button class="hp_quiz_opt" id="hp_course_trio">${L("Как у золотой троицы", "Same as the Golden Trio")} (${L(`${trioCourse()} курс`, `year ${trioCourse()}`)})</button>
+                <button class="hp_quiz_opt" id="hp_course_custom_toggle">${L("Свой курс", "Custom year")}</button>
             </div>
             <div id="hp_course_custom_row" style="display:none;">
                 <input id="hp_course_input" type="number" min="1" max="7" placeholder="1-7" />
-                <button id="hp_course_custom_confirm">Задать</button>
+                <button id="hp_course_custom_confirm">${L("Задать", "Set")}</button>
             </div>
-            <button id="hp_quiz_cancel">Отмена</button>
+            <button id="hp_quiz_cancel">${L("Отмена", "Cancel")}</button>
         </div>
     `;
 
@@ -2383,12 +2482,12 @@ function renderQuizModal() {
         const q = quizState.deck[quizState.step];
         modal.innerHTML = `
             <div id="hp_quiz_box">
-                <div id="hp_quiz_title">Распределяющая Шляпа — вопрос ${quizState.step + 1} из ${quizState.total}</div>
-                <div id="hp_quiz_question">${q.text}</div>
+                <div id="hp_quiz_title">${L("Распределяющая Шляпа — вопрос", "The Sorting Hat, question")} ${quizState.step + 1} ${L("из", "of")} ${quizState.total}</div>
+                <div id="hp_quiz_question">${T(q.text)}</div>
                 <div id="hp_quiz_options">
-                    ${q.options.map((opt, idx) => `<button class="hp_quiz_opt" data-idx="${idx}">${opt.text}</button>`).join("")}
+                    ${q.options.map((opt, idx) => `<button class="hp_quiz_opt" data-idx="${idx}">${T(opt.text)}</button>`).join("")}
                 </div>
-                <button id="hp_quiz_cancel">Отмена</button>
+                <button id="hp_quiz_cancel">${L("Отмена", "Cancel")}</button>
             </div>
         `;
         modal.querySelectorAll(".hp_quiz_opt").forEach((btn) => {
@@ -2426,9 +2525,9 @@ function revealHouse(house) {
     const modal = document.getElementById("hp_quiz_modal");
     modal.innerHTML = `
         <div id="hp_quiz_box" style="border-color:${HOUSE_COLORS[house]}">
-            <div id="hp_quiz_title">Решение Шляпы</div>
-            <div id="hp_quiz_reveal">${HOUSE_REVEAL_TEXT[house]}</div>
-            <button id="hp_quiz_close">Дальше</button>
+            <div id="hp_quiz_title">${L("Решение Шляпы", "The Hat decides")}</div>
+            <div id="hp_quiz_reveal">${T(HOUSE_REVEAL_TEXT[house])}</div>
+            <button id="hp_quiz_close">${L("Дальше", "Next")}</button>
         </div>
     `;
     document.getElementById("hp_quiz_close").addEventListener("click", openPointsStart);

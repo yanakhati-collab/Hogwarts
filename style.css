@@ -308,3 +308,6 @@ html.hp_theme_hufflepuff { --hpt-letter:"П"; }
 @media (min-width: 801px) {
     html.hp_names .hp_nav b { font-family: "Marck Script", "Cormorant SC", cursive; font-weight: 400; font-size: clamp(13px, 1.3vw, 17px); color: var(--hpt-acc, #d8cdb8); }
 }
+
+/* House animals instead of the short names */
+#house_points_panel .hp-beast { display: block; width: 26px; height: 26px; margin: 2px auto 0; fill: none; stroke: var(--gem); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; filter: brightness(1.25); }
