@@ -311,3 +311,4 @@ html.hp_theme_hufflepuff { --hpt-letter:"П"; }
 
 /* House animals instead of the short names */
 #house_points_panel .hp-beast { display: block; width: 26px; height: 26px; margin: 2px auto 0; fill: none; stroke: var(--gem); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; filter: brightness(1.25); }
+#hp_quiz_box label[hidden] { display: none !important; }

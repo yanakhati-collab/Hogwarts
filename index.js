@@ -926,7 +926,7 @@ function onMessageRendered(messageId) {
         data.time = newTime;
         data.lastTick = messageId;
         savePoints();
-    } else if (!ensureSettings().auto && messageId > 0 && data.lastTick !== messageId) {
+    } else if (!isTimeAuto() && messageId > 0 && data.lastTick !== messageId) {
         data.lastTick = messageId; // swipes keep the same id, so time does not jump
         shiftTime(data.step);
     }
@@ -961,16 +961,16 @@ function onMessageRendered(messageId) {
         data.lastAuto = { id: messageId, minutes: 0, points, fromTags: true };
         savePoints();
     }
-    if (ensureSettings().auto && messageId > 0 && !message.extra?.hp_analyzed) {
+    if ((ensureSettings().auto || isTimeAuto()) && messageId > 0 && !message.extra?.hp_analyzed) {
         // tags the bot already wrote win over the model's guess
-        setTimeout(() => analyze(messageId, { time: newTime === null, points: !found }), 0);
+        setTimeout(() => analyze(messageId, { time: isTimeAuto() && newTime === null, points: !!ensureSettings().auto && !found }), 0);
     }
     if (!found && !ensureSettings().auto && messageId > 0 && !message.extra?.hp_analyzed) {
         const points = countAwards(data, messageId, pointsFromText(withoutTime, data.assignedHouse), withoutTime);
         const entries = Object.entries(points);
         if (entries.length) {
             addPoints(data, points);
-            data.lastAuto = { id: messageId, minutes: 0, points };
+            data.lastAuto = { id: messageId, minutes: 0, points, fromTags: true }; // counted without the model
             message.extra ??= {};
             message.extra.hp_analyzed = true;
             getContext().saveChat();
@@ -998,6 +998,12 @@ function onMessageRendered(messageId) {
 }
 
 // ---------- Auto mode: a model reads the roleplay ----------
+
+// Time and points are separate switches; before 6.10 one checkbox drove both
+function isTimeAuto() {
+    const settings = ensureSettings();
+    return settings.timeMode ? settings.timeMode === "auto" : !!settings.auto;
+}
 
 const ANALYST_PROMPT_EN = `You keep score in a Harry Potter roleplay. Read the excerpt and judge ONLY the last reply, the earlier ones are context.
 1. minutes: how much in-game time passed during the last reply (a whole number of minutes; a short dialogue is 2-10).
@@ -1037,7 +1043,7 @@ function revertAuto(data) {
     data.lastAuto = null;
 }
 
-async function analyze(messageId, use = { time: true, points: true }) {
+async function analyze(messageId, use = { time: isTimeAuto(), points: !!ensureSettings().auto }) {
     const context = getContext();
     const message = context.chat[messageId];
     if (!message || message.is_user || analyzing || !isEnabled()) return;
@@ -1058,6 +1064,8 @@ async function analyze(messageId, use = { time: true, points: true }) {
         if (tagged) use = { ...use, points: false };
         else if (data.lastAuto?.id === messageId) revertAuto(data);
         const record = { id: messageId, minutes: 0, points: {} };
+        if (tagged && !use.time) record.minutes = tagged.minutes;
+        if (tagged) data.time = (data.time - tagged.minutes + 10080) % 10080; // reading again must not add time twice
         if (use.time) record.minutes = Math.max(0, Math.min(1440, Math.round(Number(json.minutes)) || 0));
         if (use.points) {
             const pairs = HOUSES.map((h) => [h, Math.max(-50, Math.min(50, Math.round(Number(json.points?.[h])) || 0))]);
@@ -1065,7 +1073,7 @@ async function analyze(messageId, use = { time: true, points: true }) {
         }
         data.time = (data.time + record.minutes) % 10080;
         for (const [h, v] of Object.entries(record.points)) data.points[h] += v;
-        data.lastAuto = tagged ? { ...tagged, minutes: tagged.minutes + record.minutes } : record;
+        data.lastAuto = tagged ? { ...tagged, minutes: record.minutes } : record;
         const parts = Object.entries(record.points).map(([h, v]) => `${v > 0 ? "+" : ""}${v} ${T(HOUSE_LABELS[h])}`);
         if (parts.length && json.reason) parts.push(`(${json.reason})`);
         if (record.minutes) parts.push(`+${record.minutes} ${L("мин", "min")}`);
@@ -1094,8 +1102,8 @@ function autoControls() {
     const profiles = getContext().extensionSettings?.connectionManager?.profiles || [];
     const options = profiles.map((p) => `<option value="${esc(p.id)}" ${p.id === settings.profile ? "selected" : ""}>${esc(p.name)}</option>`).join("");
     return `
-        <label class="hp_check"><input type="checkbox" id="hp_auto" ${settings.auto ? "checked" : ""} /> ${L("Авто: модель читает ролку и считает время и баллы", "Auto: the model reads the roleplay and tracks time and points")}</label>
-        ${settings.auto ? `
+        <label class="hp_check"><input type="checkbox" id="hp_auto" ${settings.auto ? "checked" : ""} /> ${L("Авто: модель читает ролку и считает баллы", "Auto: the model reads the roleplay and tracks points")}</label>
+        ${settings.auto || isTimeAuto() ? `
         <select id="hp_profile"><option value="">${L("Текущее подключение", "Current connection")}</option>${options}</select>
         <div class="hp_actions"><button id="hp_read">${L("Прочитать сейчас", "Read now")}</button>${getChatData().lastAuto ? `<button id="hp_undo">${L("Отменить", "Undo")}</button>` : ""}</div>
         ${autoStatus ? `<div class="hp_status">${esc(autoStatus)}</div>` : ""}` : ""}`;
@@ -1103,6 +1111,7 @@ function autoControls() {
 
 function bindAutoControls() {
     document.getElementById("hp_auto").addEventListener("change", (e) => {
+        ensureSettings().timeMode ??= ensureSettings().auto ? "auto" : "fixed";
         ensureSettings().auto = e.target.checked;
         savePoints();
     });
@@ -2079,7 +2088,11 @@ function openTimetable() {
         <div id="hp_quiz_box">
             <div id="hp_quiz_title">${L(`Расписание, ${data.course} курс`, `Timetable, year ${data.course}`)}</div>
             <label>${L("Сейчас в игре", "In-game time now")}<input id="hp_t_now" value="${formatTime(data.time)}" /></label>
-            <label>${L("Минут проходит за один ответ бота", "Minutes passing per bot reply")}<input id="hp_t_step" type="number" min="0" max="240" value="${data.step}" /></label>
+            <label>${L("Сколько времени проходит за ответ бота", "Time passing per bot reply")}<select id="hp_t_mode">
+                <option value="auto" ${isTimeAuto() ? "selected" : ""}>${L("Авто: следить за сюжетом", "Auto: follow the story")}</option>
+                <option value="fixed" ${isTimeAuto() ? "" : "selected"}>${L("Своё число минут", "My own number of minutes")}</option>
+            </select></label>
+            <label id="hp_t_step_row" ${isTimeAuto() ? "hidden" : ""}>${L("Минут за один ответ", "Minutes per reply")}<input id="hp_t_step" type="number" min="0" max="240" value="${data.step}" /></label>
             <label>${L("Уроки по дням, по одному в строке: время, предмет", "Lessons by day, one per line: time, subject")}<textarea id="hp_t_list" rows="16">${esc(formatSchedule(data.schedule ?? defaultSchedule(data.course)))}</textarea></label>
             <div class="hp_actions">
                 <button id="hp_t_save">${L("Сохранить", "Save")}</button>
@@ -2087,6 +2100,9 @@ function openTimetable() {
                 <button id="hp_quiz_cancel">${L("Отмена", "Cancel")}</button>
             </div>
         </div>`;
+    document.getElementById("hp_t_mode").addEventListener("change", (e) => {
+        document.getElementById("hp_t_step_row").hidden = e.target.value === "auto";
+    });
     document.getElementById("hp_t_save").addEventListener("click", () => {
         const fresh = getChatData();
         const now = parseSchedule(document.getElementById("hp_t_now").value + " x")[0];
@@ -2095,6 +2111,7 @@ function openTimetable() {
             return;
         }
         const list = document.getElementById("hp_t_list").value.trim();
+        ensureSettings().timeMode = document.getElementById("hp_t_mode").value;
         fresh.time = now.at;
         fresh.step = Math.max(0, parseInt(document.getElementById("hp_t_step").value, 10) || 0);
         fresh.schedule = list === formatSchedule(defaultSchedule(fresh.course)) ? null : list;
@@ -2341,7 +2358,7 @@ function createPanel() {
     const wrapper = document.createElement("div");
     wrapper.id = "house_points_wrapper";
     wrapper.innerHTML = `
-        <button id="house_points_header">${L("Баллы факультетов", "House Points")} <small>6.9.2</small> <span id="hp_toggle">▾</span></button>
+        <button id="house_points_header">${L("Баллы факультетов", "House Points")} <small>6.10</small> <span id="hp_toggle">▾</span></button>
         <div id="house_points_panel"></div>
         <div id="house_points_controls">
             <button id="hp_reset">${L("Сбросить баллы", "Reset points")}</button>
