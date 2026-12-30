@@ -303,3 +303,8 @@ html.hp_theme_hufflepuff { --hpt-letter:"П"; }
     html.hp_names .hp_nav svg { width: 18px; height: 18px; }
     html.hp_names .hp_nav b { font-size: 7.5px; line-height: 1; }
 }
+
+/* Handwritten gold names on the top bar (wide screens only, the script is unreadable when tiny) */
+@media (min-width: 801px) {
+    html.hp_names .hp_nav b { font-family: "Marck Script", "Cormorant SC", cursive; font-weight: 400; font-size: clamp(13px, 1.3vw, 17px); color: var(--hpt-acc, #d8cdb8); }
+}
