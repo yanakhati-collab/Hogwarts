@@ -2045,7 +2045,7 @@ function buildNav() {
         const label = document.createElement("span");
         label.className = "hp_nav";
         label.title = `${name}: ${hint}`;
-        label.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg><b>${name}</b><i>${hint}</i>`;
+        label.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg><b>${name}</b>`;
         toggle.appendChild(label);
     }
 }
@@ -2204,7 +2204,7 @@ function createPanel() {
     const wrapper = document.createElement("div");
     wrapper.id = "house_points_wrapper";
     wrapper.innerHTML = `
-        <button id="house_points_header">Баллы факультетов <small>6.8.1</small> <span id="hp_toggle">▾</span></button>
+        <button id="house_points_header">Баллы факультетов <small>6.8.2</small> <span id="hp_toggle">▾</span></button>
         <div id="house_points_panel"></div>
         <div id="house_points_controls">
             <button id="hp_reset">Сбросить баллы</button>
