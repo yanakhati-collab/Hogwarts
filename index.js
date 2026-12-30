@@ -1370,20 +1370,20 @@ function bindAutoControls() {
 
 // name, how it is found in text, wand movement in a 300x300 field
 const SPELLS = [
-    ["Вингардиум Левиоса", "вингардиум(?:\\s+левиоса)?|wingardium", "M50 170C70 90 130 90 150 150L220 80L220 230"],
+    ["Вингардиум Левиоса", "вингардиум(?:\\s+левиоса)?|wingardium", "M40 180C70 100 110 100 140 160C170 220 210 190 225 110L250 180"],
     ["Экспекто Патронум", "экспекто(?:\\s+патронум)?|expecto", "M150 150C180 120 210 170 170 195C110 230 70 140 130 90C210 30 290 130 230 230"],
-    ["Экспеллиармус", "экспеллиармус|expelliarmus", "M50 90L250 90L90 220L250 220"],
+    ["Экспеллиармус", "экспеллиармус|expelliarmus", "M60 90L230 90L150 240"],
     ["Петрификус Тоталус", "петрификус(?:\\s+тоталус)?", "M60 60L240 60L60 240L240 240"],
     ["Сектумсемпра", "сектумсемпра", "M50 60L250 130L60 170L250 250"],
-    ["Алохомора", "алохомора|alohomora", "M200 90C150 40 70 90 110 150C150 210 230 160 190 130L190 260"],
-    ["Ступефай", "ступефай|остолбеней|stupefy", "M90 60L200 140L110 160L220 250"],
+    ["Алохомора", "алохомора|alohomora", "M150 70C215 70 215 180 150 180C85 180 85 70 150 70L150 260"],
+    ["Ступефай", "ступефай|остолбеней|stupefy", "M60 240L200 80L260 80"],
     ["Протего", "протего|protego", "M150 250L60 80Q150 30 240 80L150 250"],
     ["Люмос", "люмос|lumos", "M80 220Q90 60 160 60Q230 60 220 130"],
     ["Нокс", "нокс|nox", "M220 80Q210 240 140 240Q70 240 80 170"],
     ["Акцио", "акцио|accio", "M240 70Q60 60 70 160Q80 250 190 210L150 180"],
-    ["Репаро", "репаро|reparo", "M90 250L90 60Q220 50 200 120Q180 170 90 160L230 250"],
-    ["Инсендио", "инсендио|incendio", "M60 240L110 80L150 180L190 80L240 240"],
-    ["Агуаменти", "агуаменти", "M40 160Q90 80 140 160T260 150"],
+    ["Репаро", "репаро|reparo", "M150 50C50 50 50 250 150 250C250 250 250 50 150 50C95 60 95 190 150 190C200 190 200 110 150 110"],
+    ["Инсендио", "инсендио|incendio", "M150 50L245 235L55 235L150 50"],
+    ["Агуаменти", "агуаменти", "M50 230Q60 80 250 70"],
     ["Риддикулус", "риддикулус", "M80 150A70 70 0 1 1 220 150A40 40 0 1 1 140 150"],
     ["Коллопортус", "коллопортус|colloportus", "M90 90A60 60 0 1 1 210 90L210 230L90 230L90 150"],
     ["Обливиэйт", "обливиэйт|obliviate", "M60 200C60 60 240 60 240 150C240 230 130 230 130 160C130 130 180 130 180 160"],
@@ -1412,7 +1412,7 @@ const SPELLS = [
     ["Тергео", "тергео|tergeo", "M60 100L240 100L60 170L240 170"],
     ["Конфундус", "конфундус|confundo", "M150 60C240 60 240 180 150 180C90 180 90 110 150 110L150 250"],
     ["Серпенсортиа", "серпенсортиа", "M60 80C240 60 240 150 150 150C60 150 60 250 240 220"],
-    ["Фините Инкантатем", "фините(?:\\s+инкантатем)?|finite", "M50 150L250 150M250 150L180 80"],
+    ["Фините Инкантатем", "фините(?:\\s+инкантатем)?|finite", "M40 130L90 70L140 130L190 70L240 130L240 240"],
 ];
 
 // A spell counts as cast when it is quoted, shouted, said in a dialogue line,
@@ -1507,12 +1507,125 @@ function scoreTrace(guide, stroke) {
     const precise = average(line, guide);
     if (!(covered + precise)) return 0;
     // an unfinished figure must cost a lot, however neat the drawn piece is
-    const complete = Math.min(1, covered / 0.85);
+    const complete = Math.pow(covered, 1.5);
     return Math.round(((200 * covered * precise) / (covered + precise)) * complete);
+}
+
+// The Unforgivable Curses are not drawn: they take will, not a neat movement
+const FORCE_SPELLS = {
+    "Империо": { kind: "follow", seconds: 6 },
+    "Круцио": { kind: "tap", seconds: 5, goal: 32 },
+    "Авада Кедавра": { kind: "hold", seconds: 4 },
+};
+
+function forceSpell(name) {
+    const { kind, seconds, goal } = FORCE_SPELLS[name];
+    const hint = {
+        follow: L("Зажми круг и веди за ним: чужая воля вырывается.", "Press the circle and follow it: the other mind struggles."),
+        tap: L("Нажимай на круг как можно чаще.", "Tap the circle as fast as you can."),
+        hold: L("Зажми круг и не отпускай, пока не кончится время. Попытка одна.", "Press and hold the circle until the time runs out. One attempt."),
+    }[kind];
+    return new Promise((resolve) => {
+        const modal = getModal();
+        modal.innerHTML = `
+            <div id="hp_quiz_box">
+                <div id="hp_quiz_title">${T(name)}!</div>
+                <div id="hp_quiz_question">${hint}</div>
+                <div class="hp_timer"><i style="animation-play-state: paused"></i></div>
+                <svg id="hp_trace" class="hp_force" data-kind="${kind}" viewBox="0 0 300 300">
+                    <circle class="hp_ring" cx="150" cy="150" r="70"/><circle class="hp_orb" cx="150" cy="150" r="42"/><text x="150" y="152"></text>
+                </svg>
+                <div id="hp_quiz_reveal"></div>
+                <div class="hp_actions"><button id="hp_spell_done">${L("Пропустить", "Skip")}</button></div>
+            </div>`;
+        const svg = modal.querySelector("#hp_trace");
+        const orb = svg.querySelector(".hp_orb");
+        const text = svg.querySelector("text");
+        const bar = modal.querySelector(".hp_timer i");
+        bar.style.animationDuration = `${seconds}s`;
+        let score = null;
+        let started = null;
+        let timer = null;
+        let frame = null;
+        let pointer = null;
+        let inside = 0;
+        let last = 0;
+        let taps = 0;
+        const center = { x: 150, y: 150 };
+        const point = (e) => new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+        const onOrb = () => !!pointer && Math.hypot(pointer.x - center.x, pointer.y - center.y) <= 48;
+
+        const finish = () => {
+            if (score !== null || !svg.isConnected) return;
+            clearTimeout(timer);
+            cancelAnimationFrame(frame);
+            bar.style.animationPlayState = "paused";
+            const share = kind === "tap" ? taps / goal : inside / (seconds * 1000);
+            score = Math.round(100 * Math.pow(Math.min(1, share), 1.5));
+            svg.classList.remove("hp_active");
+            modal.querySelector("#hp_quiz_reveal").textContent = `${score}%, ${spellGrade(score)}`;
+            modal.querySelector("#hp_spell_done").textContent = L("Дальше", "Next");
+        };
+        const tick = (now) => {
+            if (score !== null) return;
+            if (kind === "follow") {
+                const t = (now - started) / 1000;
+                center.x = 150 + 75 * Math.sin(t * 1.9);
+                center.y = 150 + 65 * Math.sin(t * 2.7);
+                for (const el of [orb, svg.querySelector(".hp_ring")]) {
+                    el.setAttribute("cx", center.x);
+                    el.setAttribute("cy", center.y);
+                }
+                text.setAttribute("x", center.x);
+                text.setAttribute("y", center.y + 2);
+            }
+            const on = onOrb();
+            if (on && kind !== "tap") inside += Math.max(0, now - last);
+            svg.classList.toggle("hp_active", on);
+            last = now;
+            frame = requestAnimationFrame(tick);
+        };
+        // the clock starts with the first touch of the circle
+        const start = () => {
+            started = last = performance.now();
+            bar.style.animationPlayState = "running";
+            timer = setTimeout(finish, seconds * 1000);
+            frame = requestAnimationFrame(tick);
+        };
+        svg.addEventListener("pointerdown", (e) => {
+            if (score !== null) return;
+            pointer = point(e);
+            if (started === null) {
+                if (!onOrb()) return;
+                start();
+            }
+            svg.setPointerCapture(e.pointerId);
+            if (kind === "tap" && onOrb()) text.textContent = ++taps;
+        });
+        svg.addEventListener("pointermove", (e) => {
+            if (pointer) pointer = point(e);
+        });
+        const release = () => {
+            pointer = null;
+            if (kind === "hold" && started !== null) finish();
+        };
+        svg.addEventListener("pointerup", release);
+        svg.addEventListener("pointercancel", release);
+        const watcher = new MutationObserver(() => {
+            if (svg.isConnected) return;
+            watcher.disconnect();
+            clearTimeout(timer);
+            cancelAnimationFrame(frame);
+            resolve(score);
+        });
+        watcher.observe(document.body, { childList: true, subtree: true });
+        modal.querySelector("#hp_spell_done").addEventListener("click", closeQuizModal);
+    });
 }
 
 // Opens the tracing window; resolves with the score, or null if skipped
 function traceSpell([name, , path]) {
+    if (FORCE_SPELLS[name]) return forceSpell(name);
     return new Promise((resolve) => {
         const modal = getModal();
         modal.innerHTML = `
@@ -2625,7 +2738,7 @@ function createPanel() {
     const wrapper = document.createElement("div");
     wrapper.id = "house_points_wrapper";
     wrapper.innerHTML = `
-        <button id="house_points_header">${L("Баллы факультетов", "House Points")} <small>6.14.1</small> <span id="hp_toggle">▾</span></button>
+        <button id="house_points_header">${L("Баллы факультетов", "House Points")} <small>6.15</small> <span id="hp_toggle">▾</span></button>
         <div id="house_points_panel"></div>
         <div id="house_points_controls">
             <button id="hp_reset">${L("Сбросить баллы", "Reset points")}</button>

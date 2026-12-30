@@ -392,3 +392,14 @@ html.hp_theme_hufflepuff { --hpt-letter:"П"; }
 /* The spell corridor narrows while the timer runs; keep in step with TRACE_WIDE and TRACE_NARROW */
 #hp_trace .hp_guide { stroke-width: 32; animation: hp_narrow linear forwards; }
 @keyframes hp_narrow { from { stroke-width: 32; } to { stroke-width: 8; } }
+
+/* Unforgivable Curses: hold or tap instead of drawing */
+#hp_trace.hp_force { -webkit-user-select: none; user-select: none; }
+#hp_trace .hp_ring { fill: none; stroke: #3f9b4f; stroke-width: 2; stroke-dasharray: 4 8; opacity: .6; }
+#hp_trace .hp_orb { fill: #16331c; stroke: #6fdc7f; stroke-width: 3; }
+#hp_trace[data-kind="tap"] .hp_orb { fill: #361014; stroke: #e0455a; }
+#hp_trace[data-kind="tap"] .hp_ring { stroke: #e0455a; }
+#hp_trace[data-kind="follow"] .hp_orb { fill: #241a38; stroke: #b394f0; }
+#hp_trace[data-kind="follow"] .hp_ring { stroke: #b394f0; }
+#hp_trace.hp_active .hp_orb { filter: drop-shadow(0 0 14px currentColor) brightness(1.7); }
+#hp_trace text { fill: #f1e6cb; font: 700 30px serif; text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
