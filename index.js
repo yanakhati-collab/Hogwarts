@@ -1505,7 +1505,10 @@ function scoreTrace(guide, stroke) {
     if (!line.length) return 0;
     const covered = average(guide, line);
     const precise = average(line, guide);
-    return covered + precise ? Math.round((200 * covered * precise) / (covered + precise)) : 0;
+    if (!(covered + precise)) return 0;
+    // an unfinished figure must cost a lot, however neat the drawn piece is
+    const complete = Math.min(1, covered / 0.85);
+    return Math.round(((200 * covered * precise) / (covered + precise)) * complete);
 }
 
 // Opens the tracing window; resolves with the score, or null if skipped
@@ -2622,7 +2625,7 @@ function createPanel() {
     const wrapper = document.createElement("div");
     wrapper.id = "house_points_wrapper";
     wrapper.innerHTML = `
-        <button id="house_points_header">${L("Баллы факультетов", "House Points")} <small>6.14</small> <span id="hp_toggle">▾</span></button>
+        <button id="house_points_header">${L("Баллы факультетов", "House Points")} <small>6.14.1</small> <span id="hp_toggle">▾</span></button>
         <div id="house_points_panel"></div>
         <div id="house_points_controls">
             <button id="hp_reset">${L("Сбросить баллы", "Reset points")}</button>
