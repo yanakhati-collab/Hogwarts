@@ -768,15 +768,101 @@ function applyDelta(house, delta) {
     savePoints();
 }
 
-function stripAndApplyTags(messageText) {
-    let found = false;
+function stripTags(messageText) {
+    const awards = [];
     const cleaned = messageText.replace(TAG_REGEX, (match, house, deltaStr) => {
-        found = true;
-        const delta = parseInt(deltaStr.replace(/\s+/g, ""), 10);
-        applyDelta(house.toLowerCase(), delta);
+        awards.push([house.toLowerCase(), parseInt(deltaStr.replace(/\s+/g, ""), 10)]);
         return "";
     });
-    return { cleaned: cleaned.replace(/[ \t]+\n/g, "\n").trim(), found };
+    return { cleaned: cleaned.replace(/[ \t]+\n/g, "\n").trim(), found: awards.length > 0, awards };
+}
+
+// ---------- Repeats: "I said minus ten" must not count twice ----------
+
+// in message ids, counting the player's messages too: about three bot replies
+const REPEAT_WINDOW = 6;
+// "ещё десять очков" is a new award, "ещё раз повторяю" is not
+const EXTRA_WORDS = /(?:ещ[её](?!\s+раз)|дополнительно)[^.!?\n]{0,25}?(?:\d|минус|плюс|пять|десять|двадцать|тридцать|сорок|пятьдесят|очк|балл)/i;
+
+// Takes [house, value] pairs, returns { house: total } without the ones already counted
+function countAwards(data, messageId, pairs, text, messageName = "") {
+    const extra = EXTRA_WORDS.test(String(text || ""));
+    const recent = (data.awards || []).filter((a) => a.id < messageId && messageId - a.id <= REPEAT_WINDOW);
+    const fresh = [];
+    const points = {};
+    const skipped = {};
+    for (const [house, value] of pairs) {
+        if (!value) continue;
+        const same = (a) => a.house === house && a.value === value;
+        if (!extra && (recent.some(same) || fresh.some(same))) {
+            skipped[house] = value;
+            continue;
+        }
+        fresh.push({ id: messageId, house, value });
+        points[house] = (points[house] || 0) + value;
+    }
+    data.awards = [...recent, ...fresh];
+    if (Object.keys(skipped).length) offerRepeat(messageId, skipped, messageName);
+    return points;
+}
+
+// the guess can be wrong, so one tap counts the points anyway
+function offerRepeat(messageId, skipped, messageName) {
+    const chatId = getChatId();
+    let used = false;
+    const list = Object.entries(skipped).map(([h, v]) => `${v > 0 ? "+" : ""}${v} ${HOUSE_LABELS[h]}`).join(", ");
+    window.toastr?.info(`${list}. Если это новые баллы, нажми сюда`, "Повтор не засчитан", {
+        timeOut: 12000,
+        onclick: () => {
+            if (used || !isEnabled() || getChatId() !== chatId) return;
+            used = true;
+            const data = getChatData();
+            for (const [h, v] of Object.entries(skipped)) {
+                data.points[h] += v;
+                if (data.lastAuto?.id === messageId) data.lastAuto.points[h] = (data.lastAuto.points[h] || 0) + v;
+            }
+            savePoints();
+        },
+    });
+}
+
+function addPoints(data, points) {
+    for (const [h, v] of Object.entries(points)) data.points[h] += v;
+}
+
+// ---------- Master switch ----------
+
+function isEnabled() {
+    return ensureSettings().enabled !== false;
+}
+
+function removeEverything() {
+    closeQuizModal();
+    document.getElementById("house_points_wrapper")?.remove();
+    document.querySelectorAll(".hp_nav").forEach((el) => el.remove());
+    document.documentElement.classList.remove("hp_names", ...HOUSES.map((h) => `hp_theme_${h}`));
+    const context = getContext();
+    context.setExtensionPrompt(PROMPT_KEY, "", 1, 4);
+    context.setExtensionPrompt("hp_spell", "", 1, 1);
+}
+
+function setEnabled(enabled) {
+    ensureSettings().enabled = enabled;
+    saveSettingsDebounced();
+    if (enabled) createPanel();
+    else removeEverything();
+}
+
+// The switch lives in the Extensions menu, so it stays reachable while everything else is gone
+function createSwitch() {
+    const host = document.getElementById("extensions_settings2") || document.getElementById("extensions_settings");
+    if (!host || document.getElementById("hp_enabled")) return;
+    const box = document.createElement("div");
+    box.innerHTML = `<label class="checkbox_label"><input type="checkbox" id="hp_enabled" /> <span>Баллы факультетов (ГП): включить расширение</span></label>`;
+    host.appendChild(box);
+    const input = box.querySelector("input");
+    input.checked = isEnabled();
+    input.addEventListener("change", () => setEnabled(input.checked));
 }
 
 function onMessageRendered(messageId) {
@@ -785,6 +871,7 @@ function onMessageRendered(messageId) {
     if (!message || message.is_user) return;
     if (message.extra && message.extra.house_points_processed) return;
     if (typeof message.mes !== "string") return;
+    if (!isEnabled()) return;
 
     let newTime = null;
     const withoutTime = message.mes.replace(TIME_REGEX, (match, day, hh, mm) => {
@@ -792,6 +879,8 @@ function onMessageRendered(messageId) {
         return "";
     });
     const data = getChatData();
+    // a swipe: take back what the previous variant of this reply gave
+    if (data.lastAuto?.id === messageId && !message.extra?.hp_analyzed) revertAuto(data);
     if (newTime !== null) {
         data.time = newTime;
         data.lastTick = messageId;
@@ -824,17 +913,22 @@ function onMessageRendered(messageId) {
         }
     }
 
-    const { cleaned, found } = stripAndApplyTags(withoutTime);
+    const { cleaned, found, awards } = stripTags(withoutTime);
+    if (found) {
+        const points = countAwards(data, messageId, awards, cleaned);
+        addPoints(data, points);
+        data.lastAuto = { id: messageId, minutes: 0, points, fromTags: true };
+        savePoints();
+    }
     if (ensureSettings().auto && messageId > 0 && !message.extra?.hp_analyzed) {
         // tags the bot already wrote win over the model's guess
         setTimeout(() => analyze(messageId, { time: newTime === null, points: !found }), 0);
     }
     if (!found && !ensureSettings().auto && messageId > 0 && !message.extra?.hp_analyzed) {
-        const points = pointsFromText(withoutTime, data.assignedHouse);
+        const points = countAwards(data, messageId, pointsFromText(withoutTime, data.assignedHouse), withoutTime);
         const entries = Object.entries(points);
         if (entries.length) {
-            if (data.lastAuto?.id === messageId) revertAuto(data); // swipe
-            entries.forEach(([h, v]) => { data.points[h] += v; });
+            addPoints(data, points);
             data.lastAuto = { id: messageId, minutes: 0, points };
             message.extra ??= {};
             message.extra.hp_analyzed = true;
@@ -866,7 +960,7 @@ function onMessageRendered(messageId) {
 
 const ANALYST_PROMPT = `Ты ведёшь учёт в ролевой по миру Гарри Поттера. Прочитай отрывок и оцени ТОЛЬКО последний ответ, предыдущие нужны для контекста.
 1. minutes: сколько игрового времени прошло за последний ответ (целое число минут; короткий диалог это 2-10).
-2. points: баллы факультетов, только если в последнем ответе преподаватель или староста прямо начислил или снял баллы. Иначе пустой объект.
+2. points: баллы факультетов, только если в последнем ответе преподаватель или староста прямо начислил или снял баллы. Иначе пустой объект. Повторы, напоминания и пересказ уже объявленных баллов («я сказал, минус десять») не считаются.
 3. reason: за что баллы, до 8 слов, или пустая строка.
 Ответь только JSON без пояснений: {"minutes":5,"points":{"gryffindor":10,"slytherin":-5},"reason":""}`;
 
@@ -892,13 +986,14 @@ function revertAuto(data) {
     if (!last) return;
     for (const [h, v] of Object.entries(last.points)) data.points[h] -= v;
     data.time = (data.time - last.minutes + 10080) % 10080;
+    data.awards = (data.awards || []).filter((a) => a.id !== last.id);
     data.lastAuto = null;
 }
 
 async function analyze(messageId, use = { time: true, points: true }) {
     const context = getContext();
     const message = context.chat[messageId];
-    if (!message || message.is_user || analyzing) return;
+    if (!message || message.is_user || analyzing || !isEnabled()) return;
     analyzing = true;
     const chatId = context.chatId;
     autoStatus = "Модель читает ролку…";
@@ -908,21 +1003,22 @@ async function analyze(messageId, use = { time: true, points: true }) {
             .map((m, i, all) => `${i === all.length - 1 ? "ПОСЛЕДНИЙ ОТВЕТ. " : ""}${m.name}: ${String(m.mes).replace(TAG_REGEX, "").replace(TIME_REGEX, "")}`)
             .join("\n\n");
         const answer = await askModel(transcript);
-        if (getContext().chatId !== chatId) return; // the chat was switched meanwhile
+        if (getContext().chatId !== chatId || !isEnabled()) return; // switched chat or turned off meanwhile
         const json = JSON.parse(String(answer).match(/\{[\s\S]*\}/)[0]);
         const data = getChatData();
-        if (data.lastAuto?.id === messageId) revertAuto(data);
+        // points from the bot's own tags are already counted, keep them
+        const tagged = data.lastAuto?.id === messageId && data.lastAuto.fromTags ? data.lastAuto : null;
+        if (tagged) use = { ...use, points: false };
+        else if (data.lastAuto?.id === messageId) revertAuto(data);
         const record = { id: messageId, minutes: 0, points: {} };
         if (use.time) record.minutes = Math.max(0, Math.min(1440, Math.round(Number(json.minutes)) || 0));
         if (use.points) {
-            for (const h of HOUSES) {
-                const v = Math.max(-50, Math.min(50, Math.round(Number(json.points?.[h])) || 0));
-                if (v) record.points[h] = v;
-            }
+            const pairs = HOUSES.map((h) => [h, Math.max(-50, Math.min(50, Math.round(Number(json.points?.[h])) || 0))]);
+            record.points = countAwards(data, messageId, pairs, message.mes);
         }
         data.time = (data.time + record.minutes) % 10080;
         for (const [h, v] of Object.entries(record.points)) data.points[h] += v;
-        data.lastAuto = record;
+        data.lastAuto = tagged ? { ...tagged, minutes: tagged.minutes + record.minutes } : record;
         const parts = Object.entries(record.points).map(([h, v]) => `${v > 0 ? "+" : ""}${v} ${HOUSE_LABELS[h]}`);
         if (parts.length && json.reason) parts.push(`(${json.reason})`);
         if (record.minutes) parts.push(`+${record.minutes} мин`);
@@ -1182,6 +1278,7 @@ function setSpellPrompt() {
 
 // SillyTavern waits for this before asking the model, so the result gets into the same request
 async function onUserSpell(messageId) {
+    if (!isEnabled()) return;
     const data = getChatData();
     if (data.spell?.pending) { // cast with the button just before writing
         delete data.spell.pending;
@@ -1201,14 +1298,14 @@ async function onUserSpell(messageId) {
 }
 
 function onGenerationStarted(type, params, dryRun) {
-    if (dryRun) return;
+    if (dryRun || !isEnabled()) return;
     getChatData().luck = Math.floor(Math.random() * 101);
     setSpellPrompt();
 }
 
 function onNpcSpell(messageId) {
     const message = getContext().chat[messageId];
-    if (!message || message.is_user || messageId === 0 || ensureSettings().spells === false) return;
+    if (!isEnabled() || !message || message.is_user || messageId === 0 || ensureSettings().spells === false) return;
     const spell = findSpell(message.mes);
     const luck = getChatData().luck;
     if (spell && luck !== undefined) window.toastr?.info(`${luck}%, ${spellGrade(luck)}`, `${message.name}: ${spell[0]}`);
@@ -1381,6 +1478,7 @@ function setStartingPoints(random) {
     const data = getChatData();
     HOUSES.forEach((h) => { data.points[h] = random ? 5 * Math.floor(Math.random() * 31) : 0; });
     data.lastAuto = null;
+    data.awards = [];
     savePoints();
 }
 
@@ -1771,6 +1869,8 @@ function updatePrompt() {
         const t = timetableStatus(data);
         lines.push(`Игровое время: ${formatTime(data.time)}. Сейчас по расписанию: ${t.now}. Дальше: ${t.next}.`);
         lines.push("Баллы факультетов начисляются и снимаются любому из четырёх факультетов, а не только факультету {{user}}: отслеживай по ходу сюжета действия NPC любого факультета (ответ у доски, нарушение правил, помощь другому ученику, геройский поступок и т.д.), а не только действия {{user}}. Когда преподаватель или староста начисляет или снимает баллы — неважно, какому факультету и за чьи действия, — обязательно добавь в конце ответа соответствующий тег: [GRYFFINDOR +10], [SLYTHERIN -5], [RAVENCLAW +10] или [HUFFLEPUFF +5]. За один ответ можно добавить несколько тегов, если баллы получают/теряют сразу несколько факультетов. Обязательно покажи, как на это реагируют окружающие: свой факультет радуется или возмущается, соперники злорадствуют или мрачнеют, конкретные ученики могут прокомментировать вслух, — а не просто сухой факт начисления.");
+        const given = (data.awards || []).map((a) => `${HOUSE_LABELS[a.house]} ${a.value > 0 ? "+" : ""}${a.value}`);
+        if (given.length) lines.push(`Эти баллы уже учтены в недавних ответах: ${given.join(", ")}. Если персонаж повторяет или напоминает о них, тег не добавляй.`);
         lines.push("Если в сцене прошло заметно много времени, добавь в конце ответа тег с новым временем в формате [TIME Вт 14:30].");
         if (w) lines.push(`Палочка {{user}}: ${w.wood}, ${w.core}, ${w.length} дюймов, ${w.flex}. Особенность: ${w.trait}.`);
         if (data.pendingEvent) lines.push(`Сюжетный ивент на ближайшую сцену (естественно разверни его прямо сейчас, не объявляй отдельным сообщением, покажи, как на него реагируют окружающие персонажи): ${data.pendingEvent}`);
@@ -1885,7 +1985,7 @@ const NUMBER_WORDS = { "пять": 5, "десять": 10, "пятнадцать"
 // "Десять очков Гриффиндору!", "минус 5 баллов со Слизерина"; used when the bot wrote no tag
 function pointsFromText(text, ownHouse) {
     const stems = { gryffindor: "гриффиндор", slytherin: "слизерин", ravenclaw: "когтевр", hufflepuff: "пуффенд" };
-    const found = {};
+    const found = [];
     for (const sentence of String(text || "").toLowerCase().split(/[.!?…\n]+/)) {
         const m = sentence.match(new RegExp(`(\\d{1,3}|${Object.keys(NUMBER_WORDS).join("|")})\\s+(?:очк|балл)`));
         if (!m || /если|мог бы|могла бы/.test(sentence)) continue;
@@ -1893,7 +1993,7 @@ function pointsFromText(text, ownHouse) {
         if (!house) continue;
         const minus = /снима|сниму|снят|минус|вычит|вычт|лиша|теря|штраф/.test(sentence);
         const value = Number(m[1]) || NUMBER_WORDS[m[1]];
-        found[house] = (found[house] || 0) + (minus ? -value : value);
+        found.push([house, minus ? -value : value]);
     }
     return found;
 }
@@ -1919,7 +2019,7 @@ function buildNav() {
     // Stopping the mousedown on the whole button lets the same click close the panel.
     document.querySelectorAll("#top-settings-holder .drawer-toggle:not([data-hp-toggle])").forEach((toggle) => {
         toggle.dataset.hpToggle = "1";
-        ["mousedown", "touchstart"].forEach((type) => toggle.addEventListener(type, (e) => e.stopPropagation(), { passive: true }));
+        ["mousedown", "touchstart"].forEach((type) => toggle.addEventListener(type, (e) => { if (isEnabled()) e.stopPropagation(); }, { passive: true }));
     });
     for (const [id, name, hint, path] of NAV) {
         const toggle = document.querySelector(`#${id} .drawer-toggle`);
@@ -1965,6 +2065,7 @@ function hourglass(id, level) {
 }
 
 function renderPanel() {
+    if (!isEnabled()) return;
     applyTheme();
     updatePrompt();
     const panel = document.getElementById("house_points_panel");
@@ -2079,12 +2180,13 @@ function setCollapsed(collapsed) {
 }
 
 function createPanel() {
+    if (!isEnabled()) return;
     if (document.getElementById("house_points_wrapper")) return;
 
     const wrapper = document.createElement("div");
     wrapper.id = "house_points_wrapper";
     wrapper.innerHTML = `
-        <button id="house_points_header">Баллы факультетов <small>6.7</small> <span id="hp_toggle">▾</span></button>
+        <button id="house_points_header">Баллы факультетов <small>6.8</small> <span id="hp_toggle">▾</span></button>
         <div id="house_points_panel"></div>
         <div id="house_points_controls">
             <button id="hp_reset">Сбросить баллы</button>
@@ -2105,6 +2207,8 @@ function createPanel() {
         if (!confirm("Сбросить баллы факультетов для этого чата? (распределение сохранится)")) return;
         const data = getChatData();
         data.points = emptyScore();
+        data.lastAuto = null;
+        data.awards = [];
         savePoints();
     });
 
@@ -2207,6 +2311,7 @@ function openCourseSelect() {
 // ---------- Auto-prompt on a fresh, unsorted chat ----------
 
 function maybeAutoStartQuiz() {
+    if (!isEnabled()) return;
     const data = getChatData();
     if (data.assignedHouse || data.autoPromptShown) return;
     if (document.getElementById("hp_quiz_modal")) return; // something is already open
@@ -2217,7 +2322,7 @@ function maybeAutoStartQuiz() {
     setTimeout(() => {
         // re-check: the user may have manually sorted in the meantime
         const freshData = getChatData();
-        if (!freshData.assignedHouse) {
+        if (isEnabled() && !freshData.assignedHouse) {
             startQuiz();
         }
     }, 900);
@@ -2304,6 +2409,7 @@ function revealHouse(house) {
 
 jQuery(async () => {
     ensureSettings();
+    createSwitch();
     createPanel();
     maybeAutoStartQuiz();
 
