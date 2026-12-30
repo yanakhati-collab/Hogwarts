@@ -403,3 +403,27 @@ html.hp_theme_hufflepuff { --hpt-letter:"П"; }
 #hp_trace[data-kind="follow"] .hp_ring { stroke: #b394f0; }
 #hp_trace.hp_active .hp_orb { filter: drop-shadow(0 0 14px currentColor) brightness(1.7); }
 #hp_trace text { fill: #f1e6cb; font: 700 30px serif; text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
+#hp_trace .hp_hint { fill: #fff6d5; pointer-events: none; filter: drop-shadow(0 0 5px #fff6d5); }
+
+/* Spell outcome effects */
+.hp_fx { position: absolute; pointer-events: none; overflow: visible; z-index: 2; }
+.hp_fx::before { content: ""; position: absolute; inset: 0; border-radius: 8px; background: radial-gradient(circle, var(--fx), transparent 65%); opacity: 0; }
+.hp_fx span { position: absolute; left: 50%; top: 50%; line-height: 1; color: var(--fx); text-shadow: 0 0 8px var(--fx); opacity: 0; animation: hp_burst 1.5s ease-out forwards; }
+.hp_fx_great::before { animation: hp_flash 1.4s ease-out 2; }
+.hp_fx_good::before { animation: hp_flash 1.2s ease-out; }
+.hp_fx_weak::before { animation: hp_flicker 1.2s steps(2) forwards; }
+.hp_fx_weak span { animation-name: hp_droop; }
+.hp_fx_fail span { width: 34px; height: 34px; margin: -17px; border-radius: 50%; background: radial-gradient(circle, rgba(150,145,140,.85), rgba(60,55,50,0) 70%); animation: hp_smoke 1.8s ease-out forwards; }
+.hp_fx_fail::before { background: radial-gradient(circle, #8a1f14, transparent 65%); animation: hp_flicker .5s steps(2) 2; }
+#hp_trace.hp_cast_great, #hp_trace.hp_cast_good { animation: hp_glow 1.6s ease-out; }
+#hp_trace.hp_cast_great .hp_ink, #hp_trace.hp_cast_good .hp_ink { stroke: #fff4cf; filter: drop-shadow(0 0 9px #ffd98a); }
+#hp_trace.hp_cast_weak .hp_ink { opacity: .45; }
+#hp_trace.hp_cast_fail { animation: hp_shake .45s linear 2; }
+#hp_trace.hp_cast_fail .hp_ink { stroke: #6a5f58; filter: none; }
+@keyframes hp_burst { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.3); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) scale(1.1) rotate(140deg); } }
+@keyframes hp_droop { 0% { opacity: 0; transform: translate(-50%, -50%); } 25% { opacity: .8; transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))); } 100% { opacity: 0; transform: translate(calc(-50% + var(--x)), calc(20px + var(--y))) scale(.4); } }
+@keyframes hp_smoke { 0% { opacity: 0; transform: scale(.4); } 25% { opacity: .9; } 100% { opacity: 0; transform: translate(var(--x), var(--y)) scale(2.6); } }
+@keyframes hp_flash { 0% { opacity: 0; } 20% { opacity: .65; } 100% { opacity: 0; } }
+@keyframes hp_flicker { 0%, 100% { opacity: 0; } 30%, 60% { opacity: .35; } }
+@keyframes hp_glow { 30% { box-shadow: 0 0 34px 6px rgba(255, 217, 138, .55); } }
+@keyframes hp_shake { 25% { transform: translateX(-7px) rotate(-1deg); } 75% { transform: translateX(7px) rotate(1deg); } }

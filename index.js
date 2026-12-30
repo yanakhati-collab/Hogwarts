@@ -1393,14 +1393,14 @@ const SPELLS = [
     ["Лапифорс", "лапифорс|lapifors", "M90 240L90 80Q120 40 140 120L160 120Q180 40 210 80L210 240"],
     ["Кантис", "кантис|cantis", "M70 210C40 160 110 150 110 200L110 70Q200 80 220 160"],
     ["Локомотор Виббли", "локомотор(?:\\s+виббли)?|locomotor", "M80 60Q180 90 100 140Q20 190 180 240L240 200"],
-    ["Антеокулатия", "антеокулатия|anteoculatia", "M60 60Q70 170 150 190Q230 170 240 60M150 190L150 250"],
-    ["Морсмордре", "морсмордре|morsmordre", "M150 50C60 60 60 190 150 190C240 190 240 60 150 50M150 190C100 220 200 240 130 270"],
-    ["Империо", "империо|imperio", "M150 60L150 240M70 120Q150 30 230 120"],
+    ["Антеокулатия", "антеокулатия|anteoculatia", "M60 60Q70 170 150 190Q230 170 240 60L150 190L150 250"],
+    ["Морсмордре", "морсмордре|morsmordre", "M150 50C60 60 60 190 150 190C240 190 240 60 150 50L150 190C100 220 200 240 130 270"],
+    ["Империо", "империо|imperio", "M150 60L150 240L70 120Q150 30 230 120"],
     ["Круцио", "круцио|crucio", "M70 70L230 230L230 70L70 230"],
     ["Авада Кедавра", "авада(?:\\s+кедавра)?|avada", "M180 40L90 160L170 150L110 270"],
     ["Эванеско", "эванеско|evanesco", "M60 90Q150 30 230 90T150 190T90 240L240 240"],
     ["Депульсо", "депульсо", "M60 220L150 70L240 220"],
-    ["Диффиндо", "диффиндо|diffindo", "M70 60L230 240M230 240L230 130"],
+    ["Диффиндо", "диффиндо|diffindo", "M70 60L230 240L230 240L230 130"],
     ["Редукто", "редукто|reducto", "M60 80L240 80L150 250"],
     ["Энгоргио", "энгоргио|engorgio", "M150 150C170 150 170 180 140 180C100 180 100 110 160 110C240 110 240 240 130 240"],
     ["Редуцио", "редуцио|reducio", "M240 90C150 30 60 90 60 170C60 240 180 250 180 180C180 140 130 140 130 180"],
@@ -1503,12 +1503,16 @@ function scoreTrace(guide, stroke) {
         for (let k = 0; k < steps; k++) line.push({ x: a.x + ((b.x - a.x) * k) / steps, y: a.y + ((b.y - a.y) * k) / steps, t: a.t });
     }
     if (!line.length) return 0;
+    const order = followOrder(guide, line);
+    if (order.wrong) return 0;
     const covered = average(guide, line);
     const precise = average(line, guide);
     if (!(covered + precise)) return 0;
     // an unfinished figure must cost a lot, however neat the drawn piece is
     const complete = Math.pow(covered, 1.5);
-    return Math.round(((200 * covered * precise) / (covered + precise)) * complete);
+    const score = Math.round(((200 * covered * precise) / (covered + precise)) * complete);
+    // parts that only touch the drawn line, but were never walked, do not count
+    return order.progress < 0.9 ? Math.min(score, Math.round(100 * Math.pow(order.progress, 2.5))) : score;
 }
 
 // The Unforgivable Curses are not drawn: they take will, not a neat movement
@@ -1565,6 +1569,7 @@ function forceSpell(name) {
             svg.classList.remove("hp_active");
             modal.querySelector("#hp_quiz_reveal").textContent = `${score}%, ${spellGrade(score)}`;
             modal.querySelector("#hp_spell_done").textContent = L("Дальше", "Next");
+            castEffect(svg, name, score);
         };
         const tick = (now) => {
             if (score !== null) return;
@@ -1623,6 +1628,100 @@ function forceSpell(name) {
     });
 }
 
+// Walks the drawn line along the figure from its start: the wand has to move the right way, in order.
+// A short slip is forgiven, a detour, a shortcut or the reverse direction is not.
+const DETOUR_LIMIT = 30; // how far the wand may travel off the path in one go
+const AHEAD = 45; // how far along the figure the next point is looked for
+
+function followOrder(guide, line) {
+    let length = 0;
+    for (let i = 1; i < guide.length; i++) length += Math.hypot(guide[i].x - guide[i - 1].x, guide[i].y - guide[i - 1].y);
+    const spacing = length / (guide.length - 1) || 1;
+    const ahead = Math.ceil(AHEAD / spacing);
+    const back = Math.ceil(15 / spacing);
+    let reached = 0;
+    let off = 0;
+    for (let i = 0; i < line.length; i++) {
+        const p = line[i];
+        const reach = (TRACE_WIDE - (TRACE_WIDE - TRACE_NARROW) * (p.t ?? 0)) / 2 + 10;
+        let best = -1;
+        let distance = reach;
+        for (let k = Math.max(0, reached - back); k <= Math.min(guide.length - 1, reached + ahead); k++) {
+            const d = Math.hypot(p.x - guide[k].x, p.y - guide[k].y);
+            if (d < distance) {
+                distance = d;
+                best = k;
+            }
+        }
+        if (best >= 0) {
+            reached = Math.max(reached, best);
+            off = 0;
+        } else if (reached < guide.length * 0.95) {
+            off += i ? Math.hypot(p.x - line[i - 1].x, p.y - line[i - 1].y) : DETOUR_LIMIT + 1;
+            if (off > DETOUR_LIMIT) return { wrong: true, progress: reached / (guide.length - 1) };
+        }
+    }
+    return { wrong: false, progress: reached / (guide.length - 1) };
+}
+
+// ---------- What the spell looks like when it works, and when it does not ----------
+
+// colour and the things that fly; spells not listed here throw golden sparks
+const SPELL_LOOK = {
+    "Люмос": ["#fff6c8", "✦"],
+    "Нокс": ["#5b4b8a", "●"],
+    "Инсендио": ["#ff8a3d", "🔥"],
+    "Агуаменти": ["#6cc4ff", "💧"],
+    "Вингардиум Левиоса": ["#e9f1ff", "🪶"],
+    "Экспекто Патронум": ["#cfeaff", "🦌"],
+    "Серпенсортиа": ["#6fdc7f", "🐍"],
+    "Экспеллиармус": ["#ff5a5a", "✦"],
+    "Ступефай": ["#ff5a5a", "✦"],
+    "Протего": ["#8fb8ff", "⬡"],
+    "Алохомора": ["#ffd76a", "🗝"],
+    "Репаро": ["#ffe3a3", "✧"],
+    "Петрификус Тоталус": ["#bfe6ff", "❄"],
+    "Риктусемпра": ["#ff9ad5", "✺"],
+    "Таранталлегра": ["#ff9ad5", "♪"],
+    "Кантис": ["#c9a6ff", "♫"],
+    "Морсмордре": ["#6fdc7f", "☠"],
+    "Авада Кедавра": ["#39ff6a", "✦"],
+    "Круцио": ["#ff2d4f", "⚡"],
+    "Империо": ["#b394f0", "◎"],
+};
+
+function castEffect(svg, name, score) {
+    const box = svg.closest("#hp_quiz_box");
+    if (!box) return;
+    box.style.position = "relative";
+    const grade = score >= 90 ? "great" : score >= 70 ? "good" : score >= 45 ? "weak" : "fail";
+    const [color, symbol] = SPELL_LOOK[name] || ["#ffd98a", "✦"];
+    const layer = document.createElement("div");
+    layer.className = `hp_fx hp_fx_${grade}`;
+    Object.assign(layer.style, {
+        top: `${svg.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop}px`,
+        left: `${svg.getBoundingClientRect().left - box.getBoundingClientRect().left}px`,
+        width: `${svg.getBoundingClientRect().width}px`,
+        height: `${svg.getBoundingClientRect().height}px`,
+    });
+    layer.style.setProperty("--fx", color);
+
+    const count = { great: 34, good: 20, weak: 7, fail: 12 }[grade];
+    for (let i = 0; i < count; i++) {
+        const bit = document.createElement("span");
+        const angle = (i / count) * 2 * Math.PI + Math.random();
+        const far = (grade === "weak" ? 45 : 90) + Math.random() * (grade === "great" ? 90 : 40);
+        bit.textContent = grade === "fail" ? "" : symbol;
+        bit.style.setProperty("--x", `${Math.cos(angle) * (grade === "fail" ? far / 2 : far)}px`);
+        bit.style.setProperty("--y", `${grade === "fail" ? -40 - Math.random() * 110 : Math.sin(angle) * far}px`);
+        bit.style.animationDelay = `${Math.random() * (grade === "fail" ? 0.7 : 0.35)}s`;
+        bit.style.fontSize = `${14 + Math.random() * (grade === "great" ? 20 : 10)}px`;
+        layer.appendChild(bit);
+    }
+    box.appendChild(layer);
+    svg.classList.add(`hp_cast_${grade}`);
+}
+
 // Opens the tracing window; resolves with the score, or null if skipped
 function traceSpell([name, , path]) {
     if (FORCE_SPELLS[name]) return forceSpell(name);
@@ -1631,10 +1730,10 @@ function traceSpell([name, , path]) {
         modal.innerHTML = `
             <div id="hp_quiz_box">
                 <div id="hp_quiz_title">${T(name)}!</div>
-                <div id="hp_quiz_question">${L("Веди палочкой от светлой точки по контуру, не отрывая. Дорожка сужается, поторопись.", "Trace the line from the bright dot without lifting your wand. The path is narrowing, be quick.")}</div>
+                <div id="hp_quiz_question">${L("Веди от светлой точки туда, куда бежит искра, не отрывая. Срежешь или пойдёшь не тем путём, чары не сработают.", "Start at the bright dot and follow the spark without lifting your wand. Cut a corner or go the wrong way and the spell fails.")}</div>
                 <div class="hp_timer"><i></i></div>
                 <svg id="hp_trace" viewBox="0 0 300 300">
-                    <path class="hp_guide" d="${path}"/><circle class="hp_start" r="10"/><polyline class="hp_ink" points=""/>
+                    <path class="hp_guide" d="${path}"/><circle class="hp_start" r="10"/><polyline class="hp_ink" points=""/><circle class="hp_hint" r="6"><animateMotion dur="1.8s" repeatCount="indefinite" path="${path}"/></circle>
                 </svg>
                 <div id="hp_quiz_reveal"></div>
                 <div class="hp_actions"><button id="hp_spell_done">${L("Пропустить", "Skip")}</button></div>
@@ -1664,8 +1763,13 @@ function traceSpell([name, , path]) {
             bar.style.animationPlayState = "paused";
             guidePath.style.animationPlayState = "paused";
             score = stroke ? scoreTrace(guide, stroke) : 0;
-            modal.querySelector("#hp_quiz_reveal").textContent = `${score}%, ${spellGrade(score)}`;
+            const wrong = stroke && score === 0;
+            modal.querySelector("#hp_quiz_reveal").textContent = wrong
+                ? L("0%, неверное движение: заклинание не сработало", "0%, wrong movement: the spell did not work")
+                : `${score}%, ${spellGrade(score)}`;
             modal.querySelector("#hp_spell_done").textContent = L("Дальше", "Next");
+            svg.querySelector(".hp_hint").remove();
+            castEffect(svg, name, score);
         };
         const timer = setTimeout(finish, seconds * 1000);
         svg.addEventListener("pointerdown", (e) => {
@@ -2738,7 +2842,7 @@ function createPanel() {
     const wrapper = document.createElement("div");
     wrapper.id = "house_points_wrapper";
     wrapper.innerHTML = `
-        <button id="house_points_header">${L("Баллы факультетов", "House Points")} <small>6.15</small> <span id="hp_toggle">▾</span></button>
+        <button id="house_points_header">${L("Баллы факультетов", "House Points")} <small>6.17</small> <span id="hp_toggle">▾</span></button>
         <div id="house_points_panel"></div>
         <div id="house_points_controls">
             <button id="hp_reset">${L("Сбросить баллы", "Reset points")}</button>
