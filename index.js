@@ -2000,13 +2000,42 @@ function defaultSchedule(course) {
     return lines.join("\n");
 }
 
+// Lines are "09:00 Subject" under a day heading; the older "Mon 09:00 Subject" still works
+const DAY_NAMES = [
+    ["понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье"],
+    ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"],
+];
+
 function parseSchedule(text) {
+    let heading = -1;
     return text.split("\n").map((line) => {
-        const m = line.trim().match(new RegExp(`^(${DAY_PATTERN})\\s+([01]?\\d|2[0-3])[:.]([0-5]\\d)\\s+(.+)$`, "i"));
-        if (!m) return null;
-        const day = dayIndex(m[1]);
+        const title = line.replace(/[^а-яёa-z]/gi, "").toLowerCase();
+        const named = DAY_NAMES.map((list) => list.indexOf(title)).find((i) => i >= 0);
+        if (named !== undefined) {
+            heading = named;
+            return null;
+        }
+        const m = line.trim().match(new RegExp(`^(?:(${DAY_PATTERN})\\s+)?([01]?\\d|2[0-3])[:.]([0-5]\\d)\\s+(.+)$`, "i"));
+        const day = m?.[1] ? dayIndex(m[1]) : heading;
+        if (!m || day < 0) return null;
         return { at: day * 1440 + Number(m[2]) * 60 + Number(m[3]), name: m[4] };
     }).filter(Boolean).sort((a, b) => a.at - b.at);
+}
+
+// The editor's view: grouped by day, in time order
+function formatSchedule(text) {
+    const lessons = parseSchedule(text);
+    // a line that cannot be read would be lost on regrouping, so leave such a text as typed
+    const headings = DAY_NAMES.flat();
+    const written = text.split("\n").filter((line) => line.trim() && !headings.includes(line.replace(/[^а-яёa-z]/gi, "").toLowerCase()));
+    if (written.length !== lessons.length) return text;
+    const names = DAY_NAMES[isEn() ? 1 : 0];
+    return names.map((name, d) => {
+        const day = lessons.filter((l) => Math.floor(l.at / 1440) === d);
+        if (!day.length) return "";
+        const rows = day.map((l) => `${formatTime(l.at).split(" ")[1]} ${l.name}`);
+        return [`— ${name[0].toUpperCase()}${name.slice(1)} —`, ...rows].join("\n");
+    }).filter(Boolean).join("\n\n");
 }
 
 // data.time is minutes since Monday 00:00
@@ -2051,7 +2080,7 @@ function openTimetable() {
             <div id="hp_quiz_title">${L(`Расписание, ${data.course} курс`, `Timetable, year ${data.course}`)}</div>
             <label>${L("Сейчас в игре", "In-game time now")}<input id="hp_t_now" value="${formatTime(data.time)}" /></label>
             <label>${L("Минут проходит за один ответ бота", "Minutes passing per bot reply")}<input id="hp_t_step" type="number" min="0" max="240" value="${data.step}" /></label>
-            <label>${L("Уроки по одному в строке: день, время, предмет", "One lesson per line: day, time, subject")}<textarea id="hp_t_list" rows="10">${esc(data.schedule ?? defaultSchedule(data.course))}</textarea></label>
+            <label>${L("Уроки по дням, по одному в строке: время, предмет", "Lessons by day, one per line: time, subject")}<textarea id="hp_t_list" rows="16">${esc(formatSchedule(data.schedule ?? defaultSchedule(data.course)))}</textarea></label>
             <div class="hp_actions">
                 <button id="hp_t_save">${L("Сохранить", "Save")}</button>
                 <button id="hp_t_default">${L("Вернуть стандартное", "Restore default")}</button>
@@ -2068,12 +2097,12 @@ function openTimetable() {
         const list = document.getElementById("hp_t_list").value.trim();
         fresh.time = now.at;
         fresh.step = Math.max(0, parseInt(document.getElementById("hp_t_step").value, 10) || 0);
-        fresh.schedule = list === defaultSchedule(fresh.course) ? null : list;
+        fresh.schedule = list === formatSchedule(defaultSchedule(fresh.course)) ? null : list;
         savePoints();
         closeQuizModal();
     });
     document.getElementById("hp_t_default").addEventListener("click", () => {
-        document.getElementById("hp_t_list").value = defaultSchedule(getChatData().course);
+        document.getElementById("hp_t_list").value = formatSchedule(defaultSchedule(getChatData().course));
     });
     document.getElementById("hp_quiz_cancel").addEventListener("click", closeQuizModal);
 }
@@ -2312,7 +2341,7 @@ function createPanel() {
     const wrapper = document.createElement("div");
     wrapper.id = "house_points_wrapper";
     wrapper.innerHTML = `
-        <button id="house_points_header">${L("Баллы факультетов", "House Points")} <small>6.9.1</small> <span id="hp_toggle">▾</span></button>
+        <button id="house_points_header">${L("Баллы факультетов", "House Points")} <small>6.9.2</small> <span id="hp_toggle">▾</span></button>
         <div id="house_points_panel"></div>
         <div id="house_points_controls">
             <button id="hp_reset">${L("Сбросить баллы", "Reset points")}</button>
