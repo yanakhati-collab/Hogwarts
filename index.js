@@ -2451,6 +2451,32 @@ const RECIPES = [
 ];
 
 // Common window for a game; setup gets the stage and a done(score) callback and returns a cleanup function
+function burstFX(el, rawScore) {
+    if (!el) return;
+    const score = Math.max(0, Math.min(100, rawScore));
+    const good = score >= 70;
+    const great = score >= 90;
+    const layer = document.createElement("div");
+    layer.className = "hp_burst";
+    const count = great ? 16 : good ? 10 : 7;
+    for (let i = 0; i < count; i++) {
+        const p = document.createElement("span");
+        p.className = good ? "hp_spark" : "hp_smoke";
+        p.style.setProperty("--a", `${Math.random() * 360}deg`);
+        p.style.setProperty("--d", `${good ? 35 + Math.random() * 65 : 20 + Math.random() * 45}px`);
+        p.style.setProperty("--t", `${good ? 0.6 + Math.random() * 0.5 : 0.45 + Math.random() * 0.35}s`);
+        p.style.setProperty("--delay", `${Math.random() * 0.15}s`);
+        layer.appendChild(p);
+    }
+    if (!good) {
+        layer.classList.add("hp_burst_fail");
+        el.classList.add("hp_shake");
+        setTimeout(() => el.classList.remove("hp_shake"), 350);
+    }
+    el.appendChild(layer);
+    setTimeout(() => layer.remove(), 1400);
+}
+
 function openGame(title, hint, seconds, setup) {
     return new Promise((resolve) => {
         const modal = getModal();
@@ -2510,19 +2536,26 @@ function potionGame([name, , need]) {
         const W = field.clientWidth, H = field.clientHeight;
         const place = (el, px, py) => { el.style.transform = `translate3d(${px}px, ${py}px, 0) translate(-50%, ${py ? "-50%" : "0"})`; };
         pots.forEach((pot) => place(pot, W / 2, 0));
-        let x = 0.5, items = [], mistakes = 0, frame = 0, last = performance.now(), spawn = 0;
+        let x = 0.5, targetX = 0.5, items = [], mistakes = 0, frame = 0, last = performance.now(), spawn = 0;
         const started = last;
+        // the pointer sets a target, not the position itself — the cauldron glides
+        // toward it every frame instead of snapping on every pointermove sample
         const move = (e) => {
             if (e.type === "pointerdown") box = field.getBoundingClientRect();
-            x = Math.max(0.1, Math.min(0.9, (e.clientX - box.left) / box.width));
-            pots.forEach((pot) => place(pot, x * W, 0));
+            targetX = Math.max(0.1, Math.min(0.9, (e.clientX - box.left) / box.width));
         };
         field.addEventListener("pointermove", move);
         field.addEventListener("pointerdown", move);
-        const finish = () => done(((total - Object.entries(need).reduce((a, [k, n]) => a + n - got[k], 0)) / total) * 100 - mistakes * 12);
+        const finish = () => {
+            const value = ((total - Object.entries(need).reduce((a, [k, n]) => a + n - got[k], 0)) / total) * 100 - mistakes * 12;
+            burstFX(field, value);
+            done(value);
+        };
         const tick = (now) => {
             const dt = Math.min(0.1, (now - last) / 1000); // slow devices skip frames, not speed
             last = now;
+            x += (targetX - x) * Math.min(1, dt * 12);
+            pots.forEach((pot) => place(pot, x * W, 0));
             spawn -= dt;
             if (spawn <= 0) {
                 spawn = 0.42;
@@ -2575,6 +2608,7 @@ function mandrakeGame() {
         const plant = stage.querySelector(".hp_plant");
         const meter = stage.querySelector(".hp_meter i");
         let pulled = 0, noise = 0, held = null;
+        const finishWith = (value) => { burstFX(bed, value); done(value); };
         const rim = bed.clientWidth * (251 / 760) * 0.72; // height of the planter's front wall
         plant.style.bottom = `${rim - 130}px`;
         plant.style.clipPath = "inset(0 0 128px 0)";
@@ -2601,13 +2635,13 @@ function mandrakeGame() {
             if (speed > 70) noise += (speed - 70) * 0.12;
             pulled = Math.min(140, pulled + up);
             show();
-            if (noise >= 100) done(0);
-            else if (pulled >= 140) done(100 - noise);
+            if (noise >= 100) finishWith(0);
+            else if (pulled >= 140) finishWith(100 - noise);
         });
         const release = () => { held = null; };
         bed.addEventListener("pointerup", release);
         bed.addEventListener("pointercancel", release);
-        const limit = setTimeout(() => done((pulled / 140) * 40), 6000);
+        const limit = setTimeout(() => finishWith((pulled / 140) * 40), 6000);
         return () => clearTimeout(limit);
     });
 }
@@ -3219,7 +3253,7 @@ function createPanel() {
     const wrapper = document.createElement("div");
     wrapper.id = "house_points_wrapper";
     wrapper.innerHTML = `
-        <button id="house_points_header">${L("Баллы факультетов", "House Points")} <small>6.20.1</small> <span id="hp_toggle">▾</span></button>
+        <button id="house_points_header">${L("Баллы факультетов", "House Points")} <small>6.21</small> <span id="hp_toggle">▾</span></button>
         <div id="house_points_panel"></div>
         <div id="house_points_controls">
             <button id="hp_reset">${L("Сбросить баллы", "Reset points")}</button>

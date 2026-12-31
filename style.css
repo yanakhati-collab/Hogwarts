@@ -260,6 +260,39 @@ html.hp_theme_hufflepuff { --hpt-letter:"П"; }
 /* Class mini-games */
 .hp_recipe { text-align: center; white-space: pre-wrap; margin-bottom: 6px; font-weight: 700; }
 .hp_field, .hp_bed { position: relative; height: 300px; overflow: hidden; touch-action: none; user-select: none; background: rgba(0, 0, 0, 0.3); border-radius: 8px; margin-bottom: 10px; }
+
+/* Finish effects: sparkle + rising glow on success, a puff of smoke and a jolt on failure */
+.hp_burst { position: absolute; left: 50%; top: 40%; width: 0; height: 0; pointer-events: none; z-index: 5; }
+.hp_spark, .hp_smoke { position: absolute; left: 0; top: 0; border-radius: 50%; animation-fill-mode: both; animation-delay: var(--delay, 0s); }
+.hp_spark {
+    width: 6px; height: 6px;
+    background: radial-gradient(circle, #fff 0%, #ffe9a8 40%, rgba(255, 217, 138, 0) 75%);
+    box-shadow: 0 0 8px 2px rgba(255, 220, 150, 0.8);
+    animation: hp_spark_fly var(--t, 0.8s) ease-out forwards;
+}
+.hp_smoke {
+    width: 14px; height: 14px;
+    background: radial-gradient(circle, rgba(70, 70, 70, 0.9) 0%, rgba(30, 30, 30, 0.5) 60%, transparent 80%);
+    animation: hp_smoke_puff var(--t, 0.6s) ease-out forwards;
+}
+@keyframes hp_spark_fly {
+    0% { transform: rotate(var(--a)) translateX(0) scale(0.4); opacity: 0; }
+    15% { opacity: 1; }
+    100% { transform: rotate(var(--a)) translateX(var(--d)) scale(0.2); opacity: 0; }
+}
+@keyframes hp_smoke_puff {
+    0% { transform: rotate(var(--a)) translateX(0) scale(0.3); opacity: 0; }
+    20% { opacity: 0.85; }
+    100% { transform: rotate(var(--a)) translateX(var(--d)) scale(1.6); opacity: 0; }
+}
+@keyframes hp_shake_kf {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-6px); }
+    40% { transform: translateX(5px); }
+    60% { transform: translateX(-4px); }
+    80% { transform: translateX(3px); }
+}
+.hp_shake { animation: hp_shake_kf 0.35s ease-in-out; }
 .hp_item { position: absolute; font-size: 28px; transform: translate(-50%, -50%); }
 .hp_cauldron { position: absolute; left: 50%; bottom: 10px; width: 76px; height: 46px; transform: translateX(-50%); background: #3a3a42; border-radius: 8px 8px 38px 38px; border-top: 7px solid var(--hp-brass); }
 .hp_bed { cursor: grab; }
