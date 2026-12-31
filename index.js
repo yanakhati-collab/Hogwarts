@@ -2629,9 +2629,12 @@ function potionGame([name, , need]) {
                     if (item.kind in need && got[item.kind] < need[item.kind]) {
                         got[item.kind]++;
                         popFX(field, px, py, true);
+                        sound("bubble");
+                        sound(INGREDIENT_SOUNDS[item.kind] || "plop");
                     } else {
                         mistakes++;
                         popFX(field, px, py, false);
+                        sound("wrong");
                         field.classList.add("hp_murky");
                         field.style.setProperty("--murk", String(Math.min(1, mistakes * 0.22)));
                         // every wrong ingredient makes the brew more volatile — a bad one can end it outright
@@ -2650,7 +2653,13 @@ function potionGame([name, , need]) {
                 if (item.y > 0.95) item.el.remove();
                 return item.y <= 0.95;
             });
-            if (boom) return explode();
+            if (boom) {
+                sound("boom");
+                return explode();
+            }
+            // the brew gurgles while it waits, and now and then somebody croaks
+            if (Math.random() < dt * 2.2) sound("bubble");
+            if (Math.random() < dt * 0.22) sound("croak");
             if (Object.keys(need).every((k) => got[k] >= need[k]) || now - started > 12000) return proceedToHeat();
             frame = requestAnimationFrame(tick);
         };
@@ -2732,6 +2741,35 @@ function sound(kind, score = 0) {
         hiss(ac, { length: rnd(0.015, 0.05), volume: rnd(0.03, 0.09), freq: rnd(1500, 4500) });
     } else if (kind === "sparkle") {
         tone(ac, { freq: rnd(1400, 2600), length: 0.35, volume: 0.025 });
+    } else if (kind === "croak") {
+        // "kva": a few very fast rough pulses, the second croak a little higher
+        for (const [from, pitch] of [[0, 1], [0.24, 1.18]]) {
+            for (let i = 0; i < 6; i++) tone(ac, { freq: 190 * pitch, to: 120 * pitch, at: from + i * 0.022, length: 0.03, volume: 0.09, type: "square" });
+        }
+    } else if (kind === "squeak") {
+        tone(ac, { freq: 2600, to: 3900, length: 0.07, volume: 0.05 });
+        tone(ac, { freq: 3300, to: 2500, at: 0.09, length: 0.08, volume: 0.04 });
+    } else if (kind === "squelch") {
+        hiss(ac, { length: 0.18, volume: 0.14, filter: "lowpass", freq: 900, to: 180 });
+        tone(ac, { freq: 260, to: 90, length: 0.16, volume: 0.09 });
+    } else if (kind === "plop") {
+        tone(ac, { freq: 520, to: 130, length: 0.13, volume: 0.13 });
+        tone(ac, { freq: 180, to: 520, at: 0.11, length: 0.09, volume: 0.08 });
+    } else if (kind === "chime") {
+        [1175, 1568, 2349].forEach((freq, i) => tone(ac, { freq, at: i * 0.06, length: 0.5, volume: 0.045, type: "triangle" }));
+    } else if (kind === "whoosh") {
+        hiss(ac, { length: 0.28, volume: 0.09, freq: 600, to: 2800 });
+    } else if (kind === "tick") {
+        tone(ac, { freq: 1900, to: 1300, length: 0.04, volume: 0.07, type: "triangle" });
+        hiss(ac, { length: 0.03, volume: 0.05, freq: 5000 });
+    } else if (kind === "sizzle") {
+        hiss(ac, { length: 0.5, volume: 0.07, filter: "highpass", freq: 3500, to: 6000 });
+    } else if (kind === "wrong") {
+        tone(ac, { freq: 170, to: 70, length: 0.3, volume: 0.13, type: "sawtooth" });
+        hiss(ac, { length: 0.35, volume: 0.07, filter: "lowpass", freq: 700, to: 150 });
+    } else if (kind === "boom") {
+        hiss(ac, { length: 0.9, volume: 0.35, filter: "lowpass", freq: 2500, to: 60 });
+        tone(ac, { freq: 110, to: 30, length: 0.7, volume: 0.25 });
     } else if (score >= 45) {
         // magic: a rising whoosh and a run of bells, fuller the better the cast
         hiss(ac, { length: 0.6, volume: 0.07, freq: 500, to: 4000 });
@@ -2745,6 +2783,18 @@ function sound(kind, score = 0) {
         tone(ac, { freq: 220, to: 55, length: 0.55, volume: 0.12, type: "sawtooth" });
     }
 }
+
+// each ingredient lands with a voice of its own
+const INGREDIENT_SOUNDS = {
+    "Жабья икра": "croak",
+    "Крылья мыши": "squeak",
+    "Слизни": "squelch",
+    "Грибы": "plop",
+    "Лунный камень": "chime",
+    "Перья": "whoosh",
+    "Иглы": "tick",
+    "Паслён": "sizzle",
+};
 
 // One canvas over the cauldron: a single fire licking its belly, embers, and magic above the mouth.
 // Flame particles are added together ("lighter"), so they melt into one body of fire.
@@ -3641,7 +3691,7 @@ function createPanel() {
     const wrapper = document.createElement("div");
     wrapper.id = "house_points_wrapper";
     wrapper.innerHTML = `
-        <button id="house_points_header">${L("Баллы факультетов", "House Points")} <small>6.25</small> <span id="hp_toggle">▾</span></button>
+        <button id="house_points_header">${L("Баллы факультетов", "House Points")} <small>6.26</small> <span id="hp_toggle">▾</span></button>
         <div id="house_points_panel"></div>
         <div id="house_points_controls">
             <button id="hp_reset">${L("Сбросить баллы", "Reset points")}</button>
