@@ -2658,21 +2658,43 @@ function potionGame([name, , need]) {
     });
 }
 
+function spawnWisp(container, kind) {
+    if (!container) return;
+    const el = document.createElement("span");
+    el.className = `hp_smoke_wisp hp_wisp_${kind}`;
+    el.style.setProperty("--t", `${1.3 + Math.random() * 0.6}s`);
+    el.style.setProperty("--dx", `${(Math.random() - 0.5) * 44}px`);
+    el.style.left = `${(Math.random() - 0.5) * 18}px`;
+    container.appendChild(el);
+    setTimeout(() => el.remove(), 2100);
+}
+
 function startHeatPhase(stage, field, ingredientScore, done) {
     const low = 55 + Math.random() * 8;
     const high = low + 16;
     const needZone = 3.2; // seconds that must be spent in the target band
     const maxTime = 9;
     let temp = 25 + Math.random() * 10;
-    let inZone = 0, heating = false, frame = 0, last = performance.now();
+    let inZone = 0, heating = false, frame = 0, last = performance.now(), smokeTimer = 0;
     const started = last;
     stage.innerHTML = `
         <div class="hp_recipe">${L("Держи огонь в нужной полосе, пока зелье не возьмётся.", "Keep the fire in the marked band until the brew sets.")}</div>
-        <div class="hp_heat"><div class="hp_heat_zone" style="bottom:${low}%; height:${high - low}%"></div><div class="hp_heat_fill"></div></div>
-        <button type="button" class="hp_flame">🔥</button>`;
+        <div class="hp_heat_stage">
+            <div class="hp_heat_cauldron">
+                <div class="hp_heat_smoke"></div>
+                <div class="hp_cauldron hp_img_pot"></div>
+                <div class="hp_flame_fx"><span></span><span></span><span></span></div>
+            </div>
+            <div class="hp_heat_side">
+                <div class="hp_heat"><div class="hp_heat_zone" style="bottom:${low}%; height:${high - low}%"></div><div class="hp_heat_fill"></div></div>
+                <button type="button" class="hp_flame">🔥</button>
+            </div>
+        </div>`;
     const fillEl = stage.querySelector(".hp_heat_fill");
     const flame = stage.querySelector(".hp_flame");
-    const press = (on) => () => { heating = on; flame.classList.toggle("hp_flame_on", on); };
+    const flameFx = stage.querySelector(".hp_flame_fx");
+    const smokeEl = stage.querySelector(".hp_heat_smoke");
+    const press = (on) => () => { heating = on; flame.classList.toggle("hp_flame_on", on); flameFx.classList.toggle("hp_lit", on); };
     const on = press(true), off = press(false);
     flame.addEventListener("pointerdown", on);
     flame.addEventListener("pointerup", off);
@@ -2690,9 +2712,18 @@ function startHeatPhase(stage, field, ingredientScore, done) {
         last = now;
         temp = Math.max(0, Math.min(100, temp + (heating ? 40 : -24) * dt));
         const good = temp >= low && temp <= high;
+        const burning = temp > high;
         if (good) inZone += dt;
         fillEl.style.height = `${temp}%`;
         fillEl.classList.toggle("hp_heat_good", good);
+        // smoke tells the story even without looking at the gauge: pale steam while
+        // it's still cold, colour-shifting "magic" smoke in the right zone, black
+        // soot if it's scorching
+        smokeTimer -= dt;
+        if (smokeTimer <= 0) {
+            smokeTimer = burning ? 0.18 : 0.32;
+            spawnWisp(smokeEl, good ? "magic" : burning ? "black" : "steam");
+        }
         if (inZone >= needZone || (now - started) / 1000 >= maxTime) return finishHeat();
         frame = requestAnimationFrame(tick);
     };
@@ -3353,7 +3384,7 @@ function createPanel() {
     const wrapper = document.createElement("div");
     wrapper.id = "house_points_wrapper";
     wrapper.innerHTML = `
-        <button id="house_points_header">${L("Баллы факультетов", "House Points")} <small>6.22</small> <span id="hp_toggle">▾</span></button>
+        <button id="house_points_header">${L("Баллы факультетов", "House Points")} <small>6.23</small> <span id="hp_toggle">▾</span></button>
         <div id="house_points_panel"></div>
         <div id="house_points_controls">
             <button id="hp_reset">${L("Сбросить баллы", "Reset points")}</button>
