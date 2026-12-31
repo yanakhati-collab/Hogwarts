@@ -1688,6 +1688,16 @@ function forceSpell(name) {
         const point = (e) => new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
         const onOrb = () => !!pointer && Math.hypot(pointer.x - center.x, pointer.y - center.y) <= 48;
 
+        // quiet and waiting until the first touch, then it swells until the curse is cast
+        dreadMusic(name, () => {
+            const elapsed = started === null ? 0 : performance.now() - started;
+            return {
+                level: Math.min(1, elapsed / (seconds * 1000)),
+                frozen: kind === "charge" && started !== null && elapsed >= peakStart && elapsed <= peakEnd,
+                over: score !== null || !svg.isConnected,
+            };
+        });
+
         const finish = () => {
             if (score !== null || !svg.isConnected) return;
             clearTimeout(timer);
@@ -1889,7 +1899,7 @@ function castEffect(svg, name, score) {
     }
     box.appendChild(layer);
     svg.classList.add(`hp_cast_${grade}`);
-    sound("cast", score);
+    sound(FORCE_SPELLS[name] && score >= 45 ? "curse" : "cast", score);
 }
 
 // Magic that is not a wave of the wand: each has a small trial of its own
@@ -2763,6 +2773,69 @@ function wail(ac, { freq, length, volume, at = 0, shake = 11 }) {
     wobble.stop(start + length + 0.02);
 }
 
+// Rising music for the Unforgivable Curses. It runs while the window is open:
+// a low dissonant drone, a heartbeat that speeds up, and a voice of its own for each curse.
+// read() tells how far the casting has gone (0..1), whether time froze, and whether it is over.
+function dreadMusic(name, read) {
+    const ac = audio();
+    if (!ac) return;
+    const theme = {
+        "Авада Кедавра": { notes: [55, 58.3, 77.8], wave: "sawtooth", high: 622, shake: 0.4 },
+        "Круцио": { notes: [65.4, 69.3, 92.5], wave: "sawtooth", high: 988, shake: 11 },
+        "Империо": { notes: [73.4, 110.5, 146.8], wave: "triangle", high: 440, shake: 1.6 },
+    }[name];
+    if (!theme) return;
+
+    const master = ac.createGain();
+    master.gain.value = 0.0001;
+    master.connect(ac.destination);
+    const filter = ac.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = 180;
+    filter.connect(master);
+    const running = [];
+    const voice = (freq, type, volume, to) => {
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        gain.gain.value = volume;
+        osc.connect(gain).connect(to);
+        osc.start();
+        running.push(osc);
+        return { osc, gain };
+    };
+    theme.notes.forEach((freq) => voice(freq, theme.wave, 0.33, filter));
+    // the high voice trembles: slow and mournful, jagged, or swaying like a trance
+    const high = voice(theme.high, "sine", 0, master);
+    const wobble = voice(theme.shake, "sine", theme.high * 0.03, high.osc.frequency);
+
+    let beat = 0;
+    const finish = () => {
+        clearInterval(clock);
+        master.gain.cancelScheduledValues(ac.currentTime);
+        master.gain.setTargetAtTime(0.0001, ac.currentTime, 0.08);
+        running.forEach((osc) => osc.stop(ac.currentTime + 0.6));
+    };
+    const clock = setInterval(() => {
+        const { level, frozen, over } = read();
+        if (over) return finish();
+        const now = ac.currentTime;
+        master.gain.setTargetAtTime(frozen ? 0.0001 : 0.07 + 0.17 * level, now, frozen ? 0.01 : 0.15);
+        filter.frequency.setTargetAtTime(180 + 1300 * level * level, now, 0.2);
+        high.gain.gain.setTargetAtTime(0.02 + 0.16 * level * level, now, 0.2);
+        high.osc.frequency.setTargetAtTime(theme.high * (1 + 0.5 * level), now, 0.3);
+        wobble.gain.gain.setTargetAtTime(theme.high * (0.02 + 0.05 * level), now, 0.2);
+        // the heartbeat: two thuds, closer together as the dark thickens
+        beat -= 0.1;
+        if (beat <= 0 && !frozen) {
+            beat = 1.05 - 0.65 * level;
+            tone(ac, { freq: 75, to: 38, length: 0.18, volume: 0.18 + 0.14 * level });
+            tone(ac, { freq: 65, to: 34, at: 0.19, length: 0.16, volume: 0.12 + 0.1 * level });
+        }
+    }, 100);
+}
+
 function sound(kind, score = 0) {
     const ac = audio();
     if (!ac) return;
@@ -2774,6 +2847,10 @@ function sound(kind, score = 0) {
         hiss(ac, { length: rnd(0.015, 0.05), volume: rnd(0.03, 0.09), freq: rnd(1500, 4500) });
     } else if (kind === "sparkle") {
         tone(ac, { freq: rnd(1400, 2600), length: 0.35, volume: 0.025 });
+    } else if (kind === "curse") {
+        hiss(ac, { length: 0.9, volume: 0.2, filter: "lowpass", freq: 5000, to: 90 });
+        [98, 103.8, 146.8].forEach((freq) => tone(ac, { freq, to: freq * 0.5, length: 1.3, volume: 0.1, type: "sawtooth" }));
+        tone(ac, { freq: 1600, to: 200, length: 0.5, volume: 0.06, type: "square" });
     } else if (kind === "soil") {
         hiss(ac, { length: rnd(0.08, 0.16), volume: rnd(0.07, 0.12), filter: "lowpass", freq: rnd(700, 1400), to: 250 });
     } else if (kind === "whimper") {
@@ -3756,7 +3833,7 @@ function createPanel() {
     const wrapper = document.createElement("div");
     wrapper.id = "house_points_wrapper";
     wrapper.innerHTML = `
-        <button id="house_points_header">${L("Баллы факультетов", "House Points")} <small>6.27</small> <span id="hp_toggle">▾</span></button>
+        <button id="house_points_header">${L("Баллы факультетов", "House Points")} <small>6.28</small> <span id="hp_toggle">▾</span></button>
         <div id="house_points_panel"></div>
         <div id="house_points_controls">
             <button id="hp_reset">${L("Сбросить баллы", "Reset points")}</button>
