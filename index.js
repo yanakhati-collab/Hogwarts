@@ -1654,6 +1654,7 @@ function forceSpell(name) {
     return new Promise((resolve) => {
         const modal = getModal();
         modal.innerHTML = `
+            <div id="hp_dread_veil"></div>
             <div id="hp_quiz_box">
                 <div id="hp_quiz_title">${T(name)}!</div>
                 <div id="hp_quiz_question">${hint}</div>
@@ -1664,9 +1665,10 @@ function forceSpell(name) {
                 <div id="hp_quiz_reveal"></div>
                 <div class="hp_actions"><button id="hp_spell_done">${L("Пропустить", "Skip")}</button></div>
             </div>`;
-        const box = modal.querySelector("#hp_quiz_box");
-        box.classList.add("hp_dread");
-        box.dataset.kind = kind;
+        // the dread effect sits on the modal itself (full-size, fixed), never on the
+        // auto-sized content card — putting it on the card stretched it to full height
+        modal.classList.add("hp_dread");
+        modal.dataset.kind = kind;
         const svg = modal.querySelector("#hp_trace");
         const orb = svg.querySelector(".hp_orb");
         const text = svg.querySelector("text");
@@ -1703,7 +1705,7 @@ function forceSpell(name) {
             clearTimeout(timer);
             cancelAnimationFrame(frame);
             bar.style.animationPlayState = "paused";
-            box.classList.remove("hp_peak");
+            modal.classList.remove("hp_peak");
             let label;
             if (elapsed < peakStart) {
                 score = Math.round(15 * (elapsed / peakStart));
@@ -1727,9 +1729,9 @@ function forceSpell(name) {
         const tick = (now) => {
             if (score !== null) return;
             const elapsedForDread = now - started;
-            box.style.setProperty("--intensity", String(Math.min(1, elapsedForDread / (seconds * 1000))));
+            modal.style.setProperty("--intensity", String(Math.min(1, elapsedForDread / (seconds * 1000))));
             if (kind === "charge") {
-                box.classList.toggle("hp_peak", elapsedForDread >= peakStart && elapsedForDread <= peakEnd);
+                modal.classList.toggle("hp_peak", elapsedForDread >= peakStart && elapsedForDread <= peakEnd);
             }
             if (kind === "follow") {
                 const t = (now - started) / 1000;
@@ -3217,7 +3219,7 @@ function createPanel() {
     const wrapper = document.createElement("div");
     wrapper.id = "house_points_wrapper";
     wrapper.innerHTML = `
-        <button id="house_points_header">${L("Баллы факультетов", "House Points")} <small>6.20</small> <span id="hp_toggle">▾</span></button>
+        <button id="house_points_header">${L("Баллы факультетов", "House Points")} <small>6.20.1</small> <span id="hp_toggle">▾</span></button>
         <div id="house_points_panel"></div>
         <div id="house_points_controls">
             <button id="hp_reset">${L("Сбросить баллы", "Reset points")}</button>

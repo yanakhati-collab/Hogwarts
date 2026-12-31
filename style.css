@@ -403,36 +403,38 @@ html.hp_theme_hufflepuff { --hpt-letter:"П"; }
 #hp_trace[data-kind="follow"] .hp_ring { stroke: #b394f0; }
 #hp_trace.hp_active .hp_orb { filter: drop-shadow(0 0 14px currentColor) brightness(1.7); }
 
-/* Unforgivable Curses: the longer it goes on, the darker and heavier it feels */
-#hp_quiz_box.hp_dread { position: relative; overflow: hidden; transition: filter .15s linear; filter: brightness(calc(1 - var(--intensity, 0) * 0.4)) saturate(calc(1 - var(--intensity, 0) * 0.5)); }
-#hp_quiz_box.hp_dread > * { position: relative; z-index: 2; }
-#hp_quiz_box.hp_dread::after {
-    content: "";
+/* Unforgivable Curses: the longer it goes on, the darker and heavier it feels.
+   The veil lives on the modal (already fixed, full-viewport) — never on the
+   content card, since giving the auto-sized card its own stacking/overflow
+   context made it stretch to fill the modal's full height. */
+#hp_dread_veil {
     position: absolute; inset: 0;
     pointer-events: none;
     z-index: 1;
-    opacity: calc(var(--intensity, 0) * 0.92);
+    opacity: 0;
     transition: opacity .08s linear, background .2s ease;
-    background: radial-gradient(circle at 50% 42%, transparent 0%, rgba(0, 0, 0, 0.9) 150%);
+    background: radial-gradient(circle at 50% 46%, transparent 0%, rgba(0, 0, 0, 0.88) 72%);
 }
-#hp_quiz_box.hp_dread[data-kind="charge"]::after { background: radial-gradient(circle at 50% 42%, rgba(30, 90, 40, 0.12) 0%, rgba(2, 18, 4, 0.94) 150%); }
-#hp_quiz_box.hp_dread[data-kind="tap"]::after { background: radial-gradient(circle at 50% 42%, rgba(100, 10, 16, 0.14) 0%, rgba(26, 2, 2, 0.9) 150%); }
-#hp_quiz_box.hp_dread[data-kind="follow"]::after { background: radial-gradient(circle at 50% 42%, rgba(60, 25, 95, 0.14) 0%, rgba(14, 4, 26, 0.9) 150%); }
+#hp_quiz_modal.hp_dread #hp_dread_veil { opacity: calc(var(--intensity, 0) * 0.92); }
+#hp_quiz_modal.hp_dread[data-kind="charge"] #hp_dread_veil { background: radial-gradient(circle at 50% 46%, rgba(30, 90, 40, 0.1) 0%, rgba(2, 18, 4, 0.92) 72%); }
+#hp_quiz_modal.hp_dread[data-kind="tap"] #hp_dread_veil { background: radial-gradient(circle at 50% 46%, rgba(100, 10, 16, 0.12) 0%, rgba(26, 2, 2, 0.88) 72%); }
+#hp_quiz_modal.hp_dread[data-kind="follow"] #hp_dread_veil { background: radial-gradient(circle at 50% 46%, rgba(60, 25, 95, 0.12) 0%, rgba(14, 4, 26, 0.88) 72%); }
+#hp_quiz_box { z-index: 2; } /* flex items respect z-index without needing position set, so this alone keeps it above the veil */
 
 @keyframes hp_dread_pulse {
     0%, 100% { filter: drop-shadow(0 0 6px currentColor); }
     50% { filter: drop-shadow(0 0 24px currentColor) brightness(1.5); }
 }
-#hp_quiz_box.hp_dread #hp_trace .hp_orb {
+#hp_quiz_modal.hp_dread #hp_trace .hp_orb {
     animation: hp_dread_pulse calc(1.3s - var(--intensity, 0) * 0.9s) ease-in-out infinite;
 }
 
 /* Avada Kedavra: the instant to let go flashes bright, then is gone */
-#hp_quiz_box.hp_dread.hp_peak[data-kind="charge"]::after {
-    background: radial-gradient(circle at 50% 42%, rgba(230, 255, 235, 0.45) 0%, rgba(2, 30, 6, 0.55) 150%) !important;
+#hp_quiz_modal.hp_dread.hp_peak[data-kind="charge"] #hp_dread_veil {
+    background: radial-gradient(circle at 50% 46%, rgba(230, 255, 235, 0.45) 0%, rgba(2, 30, 6, 0.55) 72%) !important;
     opacity: 1 !important;
 }
-#hp_quiz_box.hp_dread.hp_peak[data-kind="charge"] #hp_trace .hp_orb {
+#hp_quiz_modal.hp_dread.hp_peak[data-kind="charge"] #hp_trace .hp_orb {
     fill: #eafff0 !important;
     stroke: #ffffff !important;
     filter: drop-shadow(0 0 32px #7cff9a) brightness(2) !important;
