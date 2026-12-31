@@ -2477,6 +2477,48 @@ function burstFX(el, rawScore) {
     setTimeout(() => layer.remove(), 1400);
 }
 
+function popFX(el, px, py, good) {
+    if (!el) return;
+    const layer = document.createElement("div");
+    layer.className = "hp_pop";
+    layer.style.left = `${px}px`;
+    layer.style.top = `${py}px`;
+    const count = good ? 5 : 4;
+    for (let i = 0; i < count; i++) {
+        const p = document.createElement("span");
+        p.className = good ? "hp_spark" : "hp_smoke";
+        p.style.setProperty("--a", `${Math.random() * 360}deg`);
+        p.style.setProperty("--d", `${good ? 14 + Math.random() * 18 : 10 + Math.random() * 14}px`);
+        p.style.setProperty("--t", `${0.35 + Math.random() * 0.25}s`);
+        layer.appendChild(p);
+    }
+    el.appendChild(layer);
+    setTimeout(() => layer.remove(), 650);
+}
+
+function explodeFX(el) {
+    if (!el) return;
+    el.classList.add("hp_shake_big");
+    setTimeout(() => el.classList.remove("hp_shake_big"), 450);
+    const flash = document.createElement("div");
+    flash.className = "hp_explode_flash";
+    el.appendChild(flash);
+    setTimeout(() => flash.remove(), 350);
+    const layer = document.createElement("div");
+    layer.className = "hp_burst";
+    for (let i = 0; i < 20; i++) {
+        const p = document.createElement("span");
+        p.className = "hp_fire";
+        p.style.setProperty("--a", `${Math.random() * 360}deg`);
+        p.style.setProperty("--d", `${50 + Math.random() * 90}px`);
+        p.style.setProperty("--t", `${0.5 + Math.random() * 0.5}s`);
+        p.style.setProperty("--delay", `${Math.random() * 0.1}s`);
+        layer.appendChild(p);
+    }
+    el.appendChild(layer);
+    setTimeout(() => layer.remove(), 1200);
+}
+
 function openGame(title, hint, seconds, setup) {
     return new Promise((resolve) => {
         const modal = getModal();
@@ -2524,7 +2566,7 @@ function gameGrade(score) {
 function potionGame([name, , need]) {
     const got = Object.fromEntries(Object.keys(need).map((k) => [k, 0]));
     const total = Object.values(need).reduce((a, b) => a + b, 0);
-    return openGame(name, L("Двигай котёл и лови только то, что в рецепте. Успей за 12 секунд.", "Move the cauldron and catch only what the recipe needs. You have 12 seconds."), 12, (stage, done) => {
+    return openGame(name, L("Двигай котёл и лови только то, что в рецепте: чем больше ошибок, тем хуже (и опаснее) зелье. Потом нужно будет удержать нужный огонь.", "Move the cauldron and catch only what the recipe needs: more mistakes make the brew worse (and riskier). Then you'll need to hold the right heat."), 20, (stage, done) => {
         stage.innerHTML = `<div class="hp_recipe"></div><div class="hp_field"><div class="hp_cauldron hp_img_pot"></div><div class="hp_cauldron hp_front_pot hp_img_pot"></div></div>`;
         const field = stage.querySelector(".hp_field");
         const pots = stage.querySelectorAll(".hp_cauldron"); // back and front, items fall between them
@@ -2546,10 +2588,15 @@ function potionGame([name, , need]) {
         };
         field.addEventListener("pointermove", move);
         field.addEventListener("pointerdown", move);
-        const finish = () => {
-            const value = ((total - Object.entries(need).reduce((a, [k, n]) => a + n - got[k], 0)) / total) * 100 - mistakes * 12;
-            burstFX(field, value);
-            done(value);
+        const explode = () => {
+            cancelAnimationFrame(frame);
+            explodeFX(field);
+            done(Math.max(0, 15 - mistakes * 2));
+        };
+        const proceedToHeat = () => {
+            cancelAnimationFrame(frame);
+            const ingredientScore = ((total - Object.entries(need).reduce((a, [k, n]) => a + n - got[k], 0)) / total) * 100 - mistakes * 12;
+            startHeatPhase(stage, field, Math.max(0, ingredientScore), done);
         };
         const tick = (now) => {
             const dt = Math.min(0.1, (now - last) / 1000); // slow devices skip frames, not speed
@@ -2571,13 +2618,24 @@ function potionGame([name, , need]) {
                 field.appendChild(el);
                 items.push(item);
             }
+            let boom = false;
             items = items.filter((item) => {
                 const before = item.y;
                 item.y += dt * 0.5;
                 place(item.el, item.x * W, item.y * H || 1);
                 if (!item.caught && before < 0.72 && item.y >= 0.72 && Math.abs(item.x - x) < 0.13) {
-                    if (item.kind in need && got[item.kind] < need[item.kind]) got[item.kind]++;
-                    else mistakes++;
+                    const px = item.x * W, py = item.y * H;
+                    if (item.kind in need && got[item.kind] < need[item.kind]) {
+                        got[item.kind]++;
+                        popFX(field, px, py, true);
+                    } else {
+                        mistakes++;
+                        popFX(field, px, py, false);
+                        field.classList.add("hp_murky");
+                        field.style.setProperty("--murk", String(Math.min(1, mistakes * 0.22)));
+                        // every wrong ingredient makes the brew more volatile — a bad one can end it outright
+                        if (Math.random() < Math.min(0.6, mistakes * 0.15)) boom = true;
+                    }
                     list();
                     item.caught = true;
                     item.offset = Math.max(-0.05, Math.min(0.05, item.x - x));
@@ -2591,12 +2649,54 @@ function potionGame([name, , need]) {
                 if (item.y > 0.95) item.el.remove();
                 return item.y <= 0.95;
             });
-            if (Object.keys(need).every((k) => got[k] >= need[k]) || now - started > 12000) return finish();
+            if (boom) return explode();
+            if (Object.keys(need).every((k) => got[k] >= need[k]) || now - started > 12000) return proceedToHeat();
             frame = requestAnimationFrame(tick);
         };
         frame = requestAnimationFrame(tick);
         return () => cancelAnimationFrame(frame);
     });
+}
+
+function startHeatPhase(stage, field, ingredientScore, done) {
+    const low = 55 + Math.random() * 8;
+    const high = low + 16;
+    const needZone = 3.2; // seconds that must be spent in the target band
+    const maxTime = 9;
+    let temp = 25 + Math.random() * 10;
+    let inZone = 0, heating = false, frame = 0, last = performance.now();
+    const started = last;
+    stage.innerHTML = `
+        <div class="hp_recipe">${L("Держи огонь в нужной полосе, пока зелье не возьмётся.", "Keep the fire in the marked band until the brew sets.")}</div>
+        <div class="hp_heat"><div class="hp_heat_zone" style="bottom:${low}%; height:${high - low}%"></div><div class="hp_heat_fill"></div></div>
+        <button type="button" class="hp_flame">🔥</button>`;
+    const fillEl = stage.querySelector(".hp_heat_fill");
+    const flame = stage.querySelector(".hp_flame");
+    const press = (on) => () => { heating = on; flame.classList.toggle("hp_flame_on", on); };
+    const on = press(true), off = press(false);
+    flame.addEventListener("pointerdown", on);
+    flame.addEventListener("pointerup", off);
+    flame.addEventListener("pointerleave", off);
+    flame.addEventListener("pointercancel", off);
+    const finishHeat = () => {
+        cancelAnimationFrame(frame);
+        const heatScore = Math.min(100, (inZone / needZone) * 100);
+        const total = ingredientScore * 0.6 + heatScore * 0.4;
+        burstFX(field.isConnected ? field : stage, total);
+        done(total);
+    };
+    const tick = (now) => {
+        const dt = Math.min(0.1, (now - last) / 1000);
+        last = now;
+        temp = Math.max(0, Math.min(100, temp + (heating ? 40 : -24) * dt));
+        const good = temp >= low && temp <= high;
+        if (good) inZone += dt;
+        fillEl.style.height = `${temp}%`;
+        fillEl.classList.toggle("hp_heat_good", good);
+        if (inZone >= needZone || (now - started) / 1000 >= maxTime) return finishHeat();
+        frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
 }
 
 function mandrakeGame() {
@@ -3253,7 +3353,7 @@ function createPanel() {
     const wrapper = document.createElement("div");
     wrapper.id = "house_points_wrapper";
     wrapper.innerHTML = `
-        <button id="house_points_header">${L("Баллы факультетов", "House Points")} <small>6.21</small> <span id="hp_toggle">▾</span></button>
+        <button id="house_points_header">${L("Баллы факультетов", "House Points")} <small>6.22</small> <span id="hp_toggle">▾</span></button>
         <div id="house_points_panel"></div>
         <div id="house_points_controls">
             <button id="hp_reset">${L("Сбросить баллы", "Reset points")}</button>
