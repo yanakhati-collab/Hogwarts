@@ -2,7 +2,7 @@
 
 A Harry Potter roleplay extension for SillyTavern: house points, sorting, wands, timetable, spells, mini-games, story events and an in-chat infoblock. The interface is available in **English** and **Russian**.
 
-Author: **Jaskier** · Version 6.20.0
+Author: **Jaskier** · Version 6.25.0
 
 ## Installation
 
@@ -82,6 +82,7 @@ It is **off by default**. If you already use another infoblock or tracker, turn 
 | Option | What it does |
 | --- | --- |
 | Auto: the model reads the roleplay and tracks points | A model decides which points were awarded |
+| Spell and cauldron sounds | Turns the sounds on or off |
 | Infoblock under replies | Shows the infoblock |
 | Mini-games: spells, potions, herbs | Turns the mini-games on or off |
 | Auto events | Story events appear every random number of posts |

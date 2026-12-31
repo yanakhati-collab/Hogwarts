@@ -1889,6 +1889,7 @@ function castEffect(svg, name, score) {
     }
     box.appendChild(layer);
     svg.classList.add(`hp_cast_${grade}`);
+    sound("cast", score);
 }
 
 // Magic that is not a wave of the wand: each has a small trial of its own
@@ -2669,6 +2670,250 @@ function spawnWisp(container, kind) {
     setTimeout(() => el.remove(), 2100);
 }
 
+// ---------- Sounds, synthesised on the spot: no audio files ----------
+
+let audioContext = null;
+let noiseBuffer = null;
+
+function audio() {
+    const Context = window.AudioContext || window.webkitAudioContext;
+    if (ensureSettings().sound === false || !Context) return null;
+    audioContext ??= new Context();
+    if (audioContext.state === "suspended") audioContext.resume();
+    return audioContext;
+}
+
+// one short note; "to" makes the pitch slide
+function tone(ac, { freq, to = freq, at = 0, length = 0.2, volume = 0.1, type = "sine" }) {
+    const start = ac.currentTime + at;
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, start);
+    osc.frequency.exponentialRampToValueAtTime(to, start + length);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(volume, start + Math.min(0.02, length / 4));
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
+    osc.connect(gain).connect(ac.destination);
+    osc.start(start);
+    osc.stop(start + length + 0.02);
+}
+
+// filtered hiss: crackling wood, a puff of smoke, the whoosh of a spell
+function hiss(ac, { at = 0, length = 0.2, volume = 0.1, filter = "bandpass", freq = 1200, to = freq }) {
+    if (!noiseBuffer) {
+        noiseBuffer = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+        const samples = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+    }
+    const start = ac.currentTime + at;
+    const source = ac.createBufferSource();
+    const band = ac.createBiquadFilter();
+    const gain = ac.createGain();
+    source.buffer = noiseBuffer;
+    band.type = filter;
+    band.frequency.setValueAtTime(freq, start);
+    band.frequency.exponentialRampToValueAtTime(to, start + length);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(volume, start + length * 0.15);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
+    source.connect(band).connect(gain).connect(ac.destination);
+    source.start(start, Math.random(), length + 0.02);
+}
+
+function sound(kind, score = 0) {
+    const ac = audio();
+    if (!ac) return;
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    if (kind === "bubble") {
+        const freq = rnd(130, 340);
+        tone(ac, { freq, to: freq * rnd(1.8, 2.8), length: rnd(0.05, 0.12), volume: rnd(0.05, 0.12) });
+    } else if (kind === "crackle") {
+        hiss(ac, { length: rnd(0.015, 0.05), volume: rnd(0.03, 0.09), freq: rnd(1500, 4500) });
+    } else if (kind === "sparkle") {
+        tone(ac, { freq: rnd(1400, 2600), length: 0.35, volume: 0.025 });
+    } else if (score >= 45) {
+        // magic: a rising whoosh and a run of bells, fuller the better the cast
+        hiss(ac, { length: 0.6, volume: 0.07, freq: 500, to: 4000 });
+        const notes = score >= 90 ? [523, 659, 784, 1047, 1319, 1568] : score >= 70 ? [523, 659, 784, 1047] : [523, 622];
+        notes.forEach((freq, i) => {
+            tone(ac, { freq, at: 0.1 + i * 0.09, length: 0.9, volume: 0.07, type: "triangle" });
+            tone(ac, { freq: freq * 2.01, at: 0.1 + i * 0.09, length: 0.5, volume: 0.02 });
+        });
+    } else {
+        hiss(ac, { length: 0.7, volume: 0.16, filter: "lowpass", freq: 1800, to: 120 });
+        tone(ac, { freq: 220, to: 55, length: 0.55, volume: 0.12, type: "sawtooth" });
+    }
+}
+
+// One canvas over the cauldron: a single fire licking its belly, embers, and magic above the mouth.
+// Flame particles are added together ("lighter"), so they melt into one body of fire.
+function heatMagic(canvas, state) {
+    const W = 220, H = 250;
+    const ratio = window.devicePixelRatio || 1;
+    canvas.width = W * ratio;
+    canvas.height = H * ratio;
+    const g = canvas.getContext("2d");
+    g.scale(ratio, ratio);
+
+    const sprite = (inner, outer) => {
+        const c = document.createElement("canvas");
+        c.width = c.height = 64;
+        const x = c.getContext("2d");
+        const grad = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+        grad.addColorStop(0, inner);
+        grad.addColorStop(0.45, outer);
+        grad.addColorStop(1, "rgba(0,0,0,0)");
+        x.fillStyle = grad;
+        x.fillRect(0, 0, 64, 64);
+        return c;
+    };
+    const red = sprite("rgba(255,120,30,.85)", "rgba(215,45,5,.45)");
+    const gold = sprite("rgba(255,215,110,.9)", "rgba(255,135,20,.5)");
+    const white = sprite("rgba(255,240,190,.8)", "rgba(255,180,50,.4)");
+    const colors = ["#c9a6ff", "#7affe0", "#ffe27a", "#ff9ae8", "#9fd0ff"];
+    const pick = () => colors[Math.floor(Math.random() * colors.length)];
+    const rnd = (a, b) => a + Math.random() * (b - a);
+
+    let flames = [], embers = [], motes = [], bubbles = [], stars = [], rings = [];
+    let power = 0.45, last = performance.now(), owed = 0, ended = false, time = 0;
+
+    const star = (x, y, r, color, alpha) => {
+        g.globalAlpha = alpha;
+        g.fillStyle = color;
+        g.shadowColor = color;
+        g.shadowBlur = 10;
+        g.beginPath();
+        for (let i = 0; i < 8; i++) {
+            const a = (i * Math.PI) / 4;
+            const d = i % 2 ? r * 0.3 : r;
+            g.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d);
+        }
+        g.fill();
+        g.shadowBlur = 0;
+    };
+
+    const frame = (now) => {
+        if (!canvas.isConnected) return;
+        const dt = Math.min(0.05, (now - last) / 1000);
+        last = now;
+        time += dt;
+        const { heating, good, burning, result } = state();
+        power += ((heating ? 1 : 0.5) - power) * Math.min(1, dt * 6);
+
+        // the cauldron gurgles harder and the wood cracks more as the fire grows
+        if (!ended && Math.random() < dt * (3 + 13 * power)) sound("bubble");
+        if (!ended && Math.random() < dt * (2 + 9 * power)) sound("crackle");
+        if (!ended && good && Math.random() < dt * 5) sound("sparkle");
+
+        // the finish: a bloom of stars for a good brew, a dull puff for a spoiled one
+        if (result !== null && !ended) {
+            ended = true;
+            sound("cast", result);
+            const fine = result >= 70;
+            rings.push({ r: 12, life: 1, color: fine ? "#ffe27a" : "#6b625c" });
+            for (let i = 0; i < (result >= 90 ? 70 : fine ? 45 : 16); i++) {
+                const a = rnd(0, Math.PI * 2), v = rnd(30, fine ? 150 : 60);
+                stars.push({ x: 110, y: 112, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, r: rnd(3, 8), life: rnd(0.7, 1.5), color: fine ? pick() : "#5a524d" });
+            }
+        }
+
+        // fire: born along a wide base, pulled towards the middle as it rises, tallest in the centre
+        owed += dt * (130 + 130 * power);
+        while (owed >= 1) {
+            owed--;
+            const off = (Math.random() + Math.random() + Math.random()) / 1.5 - 1; // -1..1, dense in the middle
+            const tall = 1 - Math.abs(off) * 0.6;
+            flames.push({ x: 110 + off * 56, y: 232 + rnd(-3, 4), vx: -off * 34, vy: -rnd(70, 118) * (0.55 + power) * tall, size: rnd(20, 32) * (0.75 + power * 0.35), age: 0, max: rnd(0.35, 0.6) * (0.8 + power * 0.25) });
+        }
+        if (Math.random() < dt * (5 + 18 * power)) embers.push({ x: 110 + rnd(-48, 48), y: 224, vy: -rnd(40, 100), phase: rnd(0, 6), life: rnd(0.7, 1.6) });
+        if (Math.random() < dt * (good ? 16 : 3)) motes.push({ a: rnd(0, 6.3), r: rnd(20, 62), y: 112, vy: -rnd(16, 40), spin: rnd(1.5, 3.5), size: rnd(2.5, 6), life: 1.6, color: good ? pick() : "#b9b2d8" });
+        if (Math.random() < dt * (3 + 14 * power)) bubbles.push({ x: 110 + rnd(-40, 40), y: 107 + rnd(-4, 6), r: 1, max: rnd(3, 7), life: 0.8 });
+
+        g.clearRect(0, 0, W, H);
+        g.globalCompositeOperation = "lighter";
+
+        // light thrown on the floor and on the brew
+        const glow = (x, y, rx, ry, color, alpha) => {
+            g.save();
+            g.translate(x, y);
+            g.scale(1, ry / rx);
+            const grad = g.createRadialGradient(0, 0, 0, 0, 0, rx);
+            grad.addColorStop(0, color);
+            grad.addColorStop(1, "rgba(0,0,0,0)");
+            g.globalAlpha = alpha;
+            g.fillStyle = grad;
+            g.fillRect(-rx, -rx, rx * 2, rx * 2);
+            g.restore();
+        };
+        glow(110, 234, 105, 26, "rgb(255,110,20)", 0.35 + 0.3 * power + 0.05 * Math.sin(time * 17));
+        const brew = burning ? "rgb(255,70,30)" : good ? `hsl(${(time * 90) % 360}, 90%, 65%)` : "rgb(110,190,150)";
+        glow(110, 108, 56, 17, brew, good ? 0.9 : 0.5);
+        if (good) glow(110, 80, 70, 70, brew, 0.22);
+
+        flames = flames.filter((p) => (p.age += dt) < p.max);
+        for (const p of flames) {
+            p.x += (p.vx + Math.sin(time * 9 + p.y * 0.09) * 16) * dt;
+            p.y += p.vy * dt;
+            const k = p.age / p.max;
+            const size = p.size * (1 - k * 0.75);
+            g.globalAlpha = Math.min(1, k * 6) * (1 - k) * 0.48;
+            g.drawImage(k < 0.14 ? white : k < 0.45 ? gold : red, p.x - size / 2, p.y - size * 0.75, size, size * 1.5);
+        }
+
+        embers = embers.filter((e) => (e.life -= dt) > 0);
+        for (const e of embers) {
+            e.y += e.vy * dt;
+            e.x += Math.sin(time * 4 + e.phase) * 22 * dt;
+            g.globalAlpha = Math.min(1, e.life);
+            g.fillStyle = "#ffd27a";
+            g.fillRect(e.x, e.y, 2, 2);
+        }
+
+        motes = motes.filter((m) => (m.life -= dt) > 0);
+        for (const m of motes) {
+            m.a += m.spin * dt;
+            m.y += m.vy * dt;
+            star(110 + Math.cos(m.a) * m.r, m.y + Math.sin(m.a) * 9, m.size, m.color, Math.min(1, m.life) * 0.95);
+        }
+
+        bubbles = bubbles.filter((b) => (b.life -= dt) > 0);
+        for (const b of bubbles) {
+            b.r = Math.min(b.max, b.r + dt * 9);
+            b.y -= dt * 7;
+            g.globalAlpha = b.life;
+            g.strokeStyle = brew;
+            g.lineWidth = 1.4;
+            g.beginPath();
+            g.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+            g.stroke();
+        }
+
+        rings = rings.filter((r) => (r.life -= dt * 1.2) > 0);
+        for (const r of rings) {
+            r.r += dt * 130;
+            g.globalAlpha = r.life;
+            g.strokeStyle = r.color;
+            g.lineWidth = 4 * r.life;
+            g.beginPath();
+            g.ellipse(110, 112, r.r, r.r * 0.6, 0, 0, Math.PI * 2);
+            g.stroke();
+        }
+        stars = stars.filter((p) => (p.life -= dt) > 0);
+        for (const p of stars) {
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.vy += 70 * dt;
+            star(p.x, p.y, p.r, p.color, Math.min(1, p.life));
+        }
+
+        g.globalAlpha = 1;
+        g.globalCompositeOperation = "source-over";
+        requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+}
+
 function startHeatPhase(stage, field, ingredientScore, done) {
     const low = 55 + Math.random() * 8;
     const high = low + 16;
@@ -2683,7 +2928,7 @@ function startHeatPhase(stage, field, ingredientScore, done) {
             <div class="hp_heat_cauldron">
                 <div class="hp_heat_smoke"></div>
                 <div class="hp_cauldron hp_img_pot"></div>
-                <div class="hp_flame_fx"><span></span><span></span><span></span></div>
+                <canvas class="hp_magic_fx"></canvas>
             </div>
             <div class="hp_heat_side">
                 <div class="hp_heat"><div class="hp_heat_zone" style="bottom:${low}%; height:${high - low}%"></div><div class="hp_heat_fill"></div></div>
@@ -2692,9 +2937,15 @@ function startHeatPhase(stage, field, ingredientScore, done) {
         </div>`;
     const fillEl = stage.querySelector(".hp_heat_fill");
     const flame = stage.querySelector(".hp_flame");
-    const flameFx = stage.querySelector(".hp_flame_fx");
     const smokeEl = stage.querySelector(".hp_heat_smoke");
-    const press = (on) => () => { heating = on; flame.classList.toggle("hp_flame_on", on); flameFx.classList.toggle("hp_lit", on); };
+    let result = null;
+    heatMagic(stage.querySelector(".hp_magic_fx"), () => ({
+        heating: heating && result === null,
+        good: result === null ? temp >= low && temp <= high : result >= 70,
+        burning: temp > high,
+        result,
+    }));
+    const press = (on) => () => { heating = on; flame.classList.toggle("hp_flame_on", on); };
     const on = press(true), off = press(false);
     flame.addEventListener("pointerdown", on);
     flame.addEventListener("pointerup", off);
@@ -2704,6 +2955,7 @@ function startHeatPhase(stage, field, ingredientScore, done) {
         cancelAnimationFrame(frame);
         const heatScore = Math.min(100, (inZone / needZone) * 100);
         const total = ingredientScore * 0.6 + heatScore * 0.4;
+        result = total;
         burstFX(field.isConnected ? field : stage, total);
         done(total);
     };
@@ -3308,6 +3560,7 @@ function renderPanel() {
         <div class="hp_actions"><button id="hp_points_start">${L("Стартовые баллы", "Starting points")}</button><button id="hp_event_roll">🎲 ${L("Ивент", "Event")}</button></div>
         <label class="hp_check"><input type="checkbox" id="hp_events_auto" ${ensureSettings().eventsAuto ? "checked" : ""} /> ${L("Авто-ивенты (сами, раз в случайное число постов)", "Auto events (every random number of posts)")}</label>
         ${data.pendingEvent ? `<div class="hp_status">${L("Ивент ждёт своей сцены", "Event waiting for its scene")}: ${esc(T(data.pendingEvent))}</div>` : ""}
+        <label class="hp_check"><input type="checkbox" id="hp_sound" ${ensureSettings().sound !== false ? "checked" : ""} /> ${L("Звуки магии и котла", "Spell and cauldron sounds")}</label>
         <label class="hp_check"><input type="checkbox" id="hp_infoblock" ${ensureSettings().infoblock ? "checked" : ""} /> ${L("Инфоблок под ответами", "Infoblock under replies")}</label>
         <label class="hp_check"><input type="checkbox" id="hp_spells" ${ensureSettings().spells !== false ? "checked" : ""} /> ${L("Мини-игры: чары, зелья, травы", "Mini-games: spells, potions, herbs")}</label>
         <div class="hp_actions"><button data-game="potion">🧪 ${L("Сварить зелье", "Brew a potion")}</button><button data-game="herb">🌿 ${L("Мандрагора", "Mandrake")}</button></div>
@@ -3334,6 +3587,10 @@ function renderPanel() {
     document.getElementById("hp_events_auto").addEventListener("change", (e) => {
         ensureSettings().eventsAuto = e.target.checked;
         savePoints();
+    });
+    document.getElementById("hp_sound").addEventListener("change", (e) => {
+        ensureSettings().sound = e.target.checked;
+        saveSettingsDebounced();
     });
     document.getElementById("hp_infoblock").addEventListener("change", (e) => setInfoblock(e.target.checked));
     document.getElementById("hp_spells").addEventListener("change", (e) => {
@@ -3384,7 +3641,7 @@ function createPanel() {
     const wrapper = document.createElement("div");
     wrapper.id = "house_points_wrapper";
     wrapper.innerHTML = `
-        <button id="house_points_header">${L("Баллы факультетов", "House Points")} <small>6.23</small> <span id="hp_toggle">▾</span></button>
+        <button id="house_points_header">${L("Баллы факультетов", "House Points")} <small>6.25</small> <span id="hp_toggle">▾</span></button>
         <div id="house_points_panel"></div>
         <div id="house_points_controls">
             <button id="hp_reset">${L("Сбросить баллы", "Reset points")}</button>
