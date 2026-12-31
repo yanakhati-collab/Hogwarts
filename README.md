@@ -2,7 +2,7 @@
 
 A Harry Potter roleplay extension for SillyTavern: house points, sorting, wands, timetable, spells, mini-games, story events and an in-chat infoblock. The interface is available in **English** and **Russian**.
 
-Author: **Jaskier** · Version 6.17.0
+Author: **Jaskier** · Version 6.19.0
 
 ## Installation
 
@@ -56,6 +56,7 @@ Everything else is in the floating House Points panel.
 ### Spells, games and events
 - Trace a spell with your wand while the path narrows. Follow the spark: a detour, a shortcut or the wrong direction makes the spell fail. A successful spell bursts into light and sparks; a failed one smokes and shakes.
 - The Unforgivable Curses are not drawn: follow and hold for Imperio, tap fast for Crucio, hold steady for Avada Kedavra.
+- Apparition, the Age Line, Taboo, Bewitched Snowballs, Priori Incantatem, Gubraithian Fire and the Fidelius Charm each have their own trial.
 - Potion brewing and Mandrake mini-games.
 - Story events, rolled by hand or appearing on their own.
 

@@ -1392,9 +1392,9 @@ const SPELLS = [
     ["Глиссео", "глиссео|glisseo", "M50 70L130 70L130 140L200 140L250 240"],
     ["Лапифорс", "лапифорс|lapifors", "M90 240L90 80Q120 40 140 120L160 120Q180 40 210 80L210 240"],
     ["Кантис", "кантис|cantis", "M70 210C40 160 110 150 110 200L110 70Q200 80 220 160"],
-    ["Локомотор Виббли", "локомотор(?:\\s+виббли)?|locomotor", "M80 60Q180 90 100 140Q20 190 180 240L240 200"],
+    ["Локомотор Виббли", "локомотор\\s+виббли", "M80 60Q180 90 100 140Q20 190 180 240L240 200"],
     ["Антеокулатия", "антеокулатия|anteoculatia", "M60 60Q70 170 150 190Q230 170 240 60L150 190L150 250"],
-    ["Морсмордре", "морсмордре|morsmordre", "M150 50C60 60 60 190 150 190C240 190 240 60 150 50L150 190C100 220 200 240 130 270"],
+    ["Морсмордре", "морсмордре|morsmordre", "M110 260C190 250 190 190 140 190L150 30"],
     ["Империо", "империо|imperio", "M150 60L150 240L70 120Q150 30 230 120"],
     ["Круцио", "круцио|crucio", "M70 70L230 230L230 70L70 230"],
     ["Авада Кедавра", "авада(?:\\s+кедавра)?|avada", "M180 40L90 160L170 150L110 270"],
@@ -1413,6 +1413,127 @@ const SPELLS = [
     ["Конфундус", "конфундус|confundo", "M150 60C240 60 240 180 150 180C90 180 90 110 150 110L150 250"],
     ["Серпенсортиа", "серпенсортиа", "M60 80C240 60 240 150 150 150C60 150 60 250 240 220"],
     ["Фините Инкантатем", "фините(?:\\s+инкантатем)?|finite", "M40 130L90 70L140 130L190 70L240 130L240 240"],
+    ["Абэрто", "абэрто", "M60 80L220 80L80 220"],
+    ["Аларте Аскендаре", "аларте\\s+аскендаре", "M90 240Q50 180 120 180L180 50"],
+    ["Анапнео", "анапнео", "M60 220L60 90L220 220"],
+    ["Апарекиум", "апарекиум", "M150 60L245 220L55 220L150 60"],
+    ["Аппаре Вестигиум", "аппаре\\s+вестигиум", "M50 150Q100 50 150 150T250 150"],
+    ["Арания Экзумай", "арания\\s+экзумай", "M70 80C220 60 250 220 130 220"],
+    ["Арресто Моментум", "арресто\\s+моментум", "M40 230L100 80L150 180L200 80L260 230"],
+    ["Асцендио", "асцендио", "M120 250C240 230 240 80 160 80C90 80 100 180 160 170L160 40"],
+    ["Авис", "авис", "M60 70L150 220L240 70L240 180"],
+    ["Чары щекотки языка", "чары\\s+щекотки\\s+языка", "M80 240C40 100 180 40 230 130L150 180"],
+    ["Отталкивающие чары", "отталкивающие\\s+чары", "M60 200L120 80L180 200L240 80"],
+    ["Летучемышиный сглаз", "летучемышиный\\s+сглаз", "M70 90Q250 40 180 160L240 240"],
+    ["Голубые искры", "голубые\\s+искры", "M210 240Q250 180 180 180L120 50"],
+    ["Синее пламя", "синее\\s+пламя", "M60 60L60 200L240 200L240 110"],
+    ["Бомбарда Максима", "бомбарда\\s+максима", "M150 250L150 120C150 40 260 60 220 140"],
+    ["Бомбарда", "бомбарда", "M50 90C130 90 90 230 180 230L250 140"],
+    ["Бракиум Эмендо", "бракиум\\s+эмендо", "M60 130L140 60L140 240L230 170"],
+    ["Чары головного пузыря", "чары\\s+головного\\s+пузыря", "M80 80C80 220 220 220 220 80L150 80"],
+    ["Чары пузыря", "чары\\s+пузыря", "M60 90L240 90L240 220L120 160"],
+    ["Цистем Апарио", "цистем\\s+апарио", "M230 70L80 120L220 180L70 240"],
+    ["Колловария", "колловария", "M70 200C10 80 170 40 170 140C170 220 250 210 250 130"],
+    ["Конфринго", "конфринго", "M60 240L130 60L170 180L240 140"],
+    ["Конъюнктивитус", "конъюнктивитус", "M240 80L80 80L220 220"],
+    ["Веселящие чары", "веселящие\\s+чары", "M240 220L240 90L80 220"],
+    ["Дефодио", "дефодио", "M90 60Q50 120 120 120L180 250"],
+    ["Делетриус", "делетриус", "M250 150Q200 50 150 150T50 150"],
+    ["Денсаугео", "денсаугео", "M230 80C80 60 50 220 170 220"],
+    ["Депримо", "депримо", "M210 60Q250 120 180 120L120 250"],
+    ["Десцендо", "десцендо", "M120 50C240 70 240 220 160 220C90 220 100 120 160 130L160 260"],
+    ["Диминуэндо", "диминуэндо", "M240 70L150 220L60 70L60 180"],
+    ["Дезиллюминационные чары", "дезиллюминационные\\s+чары", "M220 240C260 100 120 40 70 130L150 180"],
+    ["Диссендиум", "диссендиум", "M240 200L180 80L120 200L60 80"],
+    ["Чары осушения", "чары\\s+осушения", "M230 90Q50 40 120 160L60 240"],
+    ["Дуро", "дуро", "M240 60L240 200L60 200L60 110"],
+    ["Эбублио", "эбублио", "M150 250L150 120C150 40 40 60 80 140"],
+    ["Энгоргио Скуллус", "энгоргио\\s+скуллус", "M250 90C170 90 210 230 120 230L50 140"],
+    ["Эректо", "эректо", "M60 200Q100 270 150 200L150 40"],
+    ["Экспульсо", "экспульсо", "M240 130L160 60L160 240L70 170"],
+    ["Чары тушения", "чары\\s+тушения", "M220 80C220 220 80 220 80 80L150 80"],
+    ["Ферула", "ферула", "M240 90L60 90L60 220L180 160"],
+    ["Адское пламя", "адское\\s+пламя", "M70 70L220 120L80 180L230 240"],
+    ["Флагрейт", "флагрейт", "M230 200C290 80 130 40 130 140C130 220 50 210 50 130"],
+    ["Заклятие пылающей руки", "заклятие\\s+пылающей\\s+руки", "M240 240L170 60L130 180L60 140"],
+    ["Замораживающие пламя чары", "замораживающие\\s+пламя\\s+чары", "M60 220L220 220L80 80"],
+    ["Флиппендо", "флиппендо", "M60 80L60 210L220 80"],
+    ["Фумос", "фумос", "M50 150Q100 250 150 150T250 150"],
+    ["Фурункулус", "фурункулус", "M70 220C220 240 250 80 130 80"],
+    ["Гемино", "гемино", "M60 230L150 80L240 230L240 120"],
+    ["Глациус", "глациус", "M80 60C40 200 180 260 230 170L150 120"],
+    ["Зелёные искры", "зел[её]ные\\s+искры", "M80 230L140 230Q180 220 190 40"],
+    ["Чары густоволосия", "чары\\s+густоволосия", "M60 100L120 220L180 100L240 220"],
+    ["Гербивикус", "гербивикус", "M70 210Q250 260 180 140L240 60"],
+    ["Гоменум Ревелио", "гоменум\\s+ревелио", "M60 240L60 100L240 100L240 190"],
+    ["Гоморфус", "гоморфус", "M150 50L150 180C150 260 260 240 220 160"],
+    ["Чары горячего воздуха", "чары\\s+горячего\\s+воздуха", "M50 210C130 210 90 70 180 70L250 160"],
+    ["Чары левитации", "чары\\s+левитации", "M220 230L160 230Q120 220 110 40"],
+    ["Иммобулюс", "иммобулюс", "M60 170L140 240L140 60L230 130"],
+    ["Импедимента", "импедимента", "M80 220C80 80 220 80 220 220L150 220"],
+    ["Импервиус", "импервиус", "M50 80Q150 320 250 80"],
+    ["Чары недосягаемости", "чары\\s+недосягаемости", "M60 210L240 210L240 80L120 140"],
+    ["Инаниматус Конжурус", "инаниматус\\s+конжурус", "M230 230L80 180L220 120L70 60"],
+    ["Инкарцеро", "инкарцеро", "M70 100C10 220 170 260 170 160C170 80 250 90 250 170"],
+    ["Инсендио Дуо", "инсендио\\s+дуо", "M60 60L130 240L170 120L240 160"],
+    ["Инсендио Триа", "инсендио\\s+триа", "M240 220L80 220L220 80"],
+    ["Чары невидимости", "чары\\s+невидимости", "M240 80L240 210L80 80"],
+    ["Чары ватных ног", "чары\\s+ватных\\s+ног", "M250 150Q200 250 150 150T50 150"],
+    ["Лакарнум Инфламари", "лакарнум\\s+инфламари", "M230 220C80 240 50 80 170 80"],
+    ["Лэнглок", "лэнглок", "M240 230L150 80L60 230L60 120"],
+    ["Легилименс", "легилименс", "M220 60C260 200 120 260 70 170L150 120"],
+    ["Либеракорпус", "либеракорпус", "M60 100Q100 30 150 100L150 260"],
+    ["Локомотор Мортис", "локомотор\\s+мортис", "M240 100L180 220L120 100L60 220"],
+    ["Локомотор", "локомотор", "M230 210Q50 260 120 140L60 60"],
+    ["Люмос Максима", "люмос\\s+максима", "M240 240L240 100L60 100L60 190"],
+    ["Люмос Солем", "люмос\\s+солем", "M150 50L150 180C150 260 40 240 80 160"],
+    ["Мелофорс", "мелофорс", "M250 210C170 210 210 70 120 70L50 160"],
+    ["Метеоложикс Реканто", "метеоложикс\\s+реканто", "M240 170L160 240L160 60L70 130"],
+    ["Мимбл Вимбл", "мимбл\\s+вимбл", "M220 220C220 80 80 80 80 220L150 220"],
+    ["Мобилиарбус", "мобилиарбус", "M250 80Q150 320 50 80"],
+    ["Мобиликорпус", "мобиликорпус", "M240 210L60 210L60 80L180 140"],
+    ["Мукус ад Наузеам", "мукус\\s+ад\\s+наузеам", "M70 230L220 180L80 120L230 60"],
+    ["Обскуро", "обскуро", "M230 100C290 220 130 260 130 160C130 80 50 90 50 170"],
+    ["Окулус Репаро", "окулус\\s+репаро", "M240 60L170 240L130 120L60 160"],
+    ["Оппуньо", "оппуньо", "M50 230L90 80L230 80L170 180L250 220"],
+    ["Орхидеус", "орхидеус", "M80 60L80 220L220 80"],
+    ["Орбис", "орбис", "M220 60L90 60L220 220"],
+    ["Пакуйся", "пакуйся", "M150 50Q50 100 150 150T150 250"],
+    ["Партис Темпорус", "партис\\s+темпорус", "M80 70C60 220 220 250 220 130"],
+    ["Перикулум", "перикулум", "M60 250Q180 250 200 50"],
+    ["Чары вечного приклеивания", "чары\\s+вечного\\s+приклеивания", "M70 60L220 150L70 240L180 240"],
+    ["Пиертотум Локомотор", "пиертотум\\s+локомотор", "M240 80C100 40 40 180 130 230L180 150"],
+    ["Укажи мне", "укажи\\s+мне", "M200 60L80 120L200 180L80 240"],
+    ["Портус", "портус", "M90 70Q40 250 160 180L240 240"],
+    ["Приор Инкантато", "приор\\s+инкантато", "M60 60L200 60L200 240L110 240"],
+    ["Протего Горрибилис", "протего\\s+горрибилис", "M250 150L120 150C40 150 60 260 140 220"],
+    ["Протего Максима", "протего\\s+максима", "M40 220Q40 50 150 50Q260 50 260 220"],
+    ["Протего Тоталум", "протего\\s+тоталум", "M90 50C90 130 230 90 230 180L140 250"],
+    ["Гнойный сглаз", "гнойный\\s+сглаз", "M130 60L60 140L240 140L170 230"],
+    ["Релашио", "релашио", "M80 80C220 80 220 220 80 220L80 150"],
+    ["Репарифарж", "репарифарж", "M90 60L90 240L220 240L160 120"],
+    ["Ревелио", "ревелио", "M70 230L120 80L180 220L240 70"],
+    ["Сальвио Гексиа", "сальвио\\s+гексиа", "M200 70C80 10 40 170 140 170C220 170 210 250 130 250"],
+    ["Экскуро", "экскуро", "M240 60L60 130L180 170L140 240"],
+    ["Силенцио", "силенцио", "M220 60L220 220L80 80"],
+    ["Скурдж", "скурдж", "M80 60L210 60L80 220"],
+    ["Ешь слизней", "ешь\\s+слизней", "M150 50Q250 100 150 150T150 250"],
+    ["Спешиалис Ревелио", "спешиалис\\s+ревелио", "M220 70C240 220 80 250 80 130"],
+    ["Спонджифай", "спонджифай", "M230 60L80 150L230 240L120 240"],
+    ["Чары замены", "чары\\s+замены", "M60 80C200 40 260 180 170 230L120 150"],
+    ["Титилландо", "титилландо", "M100 60L220 120L100 180L220 240"],
+    ["Подножка", "подножка", "M210 70Q260 250 140 180L60 240"],
+    ["Вера Верто", "вера\\s+верто", "M240 60L100 60L100 240L190 240"],
+    ["Вермиллиус", "вермиллиус", "M50 150L180 150C260 150 240 260 160 220"],
+    ["Випера Эванеско", "випера\\s+эванеско", "M210 50C210 130 70 90 70 180L160 250"],
+    ["Вулнера Санентур", "вулнера\\s+санентур", "M170 60L240 140L60 140L130 230"],
+    ["Трансгрессия", "трансгресс(?:ия|ирую|ирует|ируем|ировать)", ""],
+    ["Запретная черта", "запретн(?:ая|ую)\\s+черт[ау]", ""],
+    ["Табу", "табу", ""],
+    ["Зачарованные снежки", "зачарованны[ей]\\s+снежк(?:и|ами)", ""],
+    ["Приори Инкантатем", "приори\\s+инкантатем", ""],
+    ["Губрайтов огонь", "губрайтов\\s+огонь", ""],
+    ["Фиделиус", "фиделиус", ""],
 ];
 
 // A spell counts as cast when it is quoted, shouted, said in a dialogue line,
@@ -1433,7 +1554,8 @@ function knownSpell(text) {
     const clean = String(text || "").replace(/[*_]/g, "");
     const quoted = (clean.match(/«[^»]*»|“[^”]*”|„[^“]*“|"[^"]*"/g) || []).join(" ");
     const sentences = clean.split(/(?<=[.!?…\n])\s*/);
-    return SPELLS.find(([name, pattern]) => {
+    // longer names first, so that "Lumos Maxima" is not taken for "Lumos"
+    return [...SPELLS].sort((a, b) => EN[b[0]].length - EN[a[0]].length).find(([name, pattern]) => {
         const word = `(?<![а-яёa-z])(?:${pattern}|${EN[name].toLowerCase()})(?![а-яёa-z])`;
         const has = (str, re = word) => new RegExp(re, "i").test(str);
         return has(quoted)
@@ -1474,7 +1596,7 @@ function spellGrade(score) {
 }
 
 const TRACE_WIDE = 32;
-const TRACE_NARROW = 8;
+const TRACE_NARROW = 14;
 
 // 0..100: how much of the line was covered and how little the wand strayed from it
 function scoreTrace(guide, stroke) {
@@ -1491,8 +1613,8 @@ function scoreTrace(guide, stroke) {
             }
         }
         const half = (TRACE_WIDE - (TRACE_WIDE - TRACE_NARROW) * t) / 2;
-        const full = Math.max(3, half * 0.4);
-        const none = half + 6;
+        const full = Math.max(6, half * 0.5);
+        const none = half + 14;
         return Math.max(0, Math.min(1, (none - distance) / (none - full)));
     };
     const average = (points, list) => points.reduce((sum, p) => sum + credit(p, list), 0) / points.length;
@@ -1630,8 +1752,9 @@ function forceSpell(name) {
 
 // Walks the drawn line along the figure from its start: the wand has to move the right way, in order.
 // A short slip is forgiven, a detour, a shortcut or the reverse direction is not.
-const DETOUR_LIMIT = 30; // how far the wand may travel off the path in one go
-const AHEAD = 45; // how far along the figure the next point is looked for
+const DETOUR_LIMIT = 45; // how far the wand may travel off the path in one go
+const ORDER_REACH = 30; // how far from the line still counts as following it
+const AHEAD = 70; // how far along the figure the next point is looked for
 
 function followOrder(guide, line) {
     let length = 0;
@@ -1643,7 +1766,7 @@ function followOrder(guide, line) {
     let off = 0;
     for (let i = 0; i < line.length; i++) {
         const p = line[i];
-        const reach = (TRACE_WIDE - (TRACE_WIDE - TRACE_NARROW) * (p.t ?? 0)) / 2 + 10;
+        const reach = ORDER_REACH; // the direction check does not narrow: neatness is what the score is for
         let best = -1;
         let distance = reach;
         for (let k = Math.max(0, reached - back); k <= Math.min(guide.length - 1, reached + ahead); k++) {
@@ -1688,6 +1811,10 @@ const SPELL_LOOK = {
     "Авада Кедавра": ["#39ff6a", "✦"],
     "Круцио": ["#ff2d4f", "⚡"],
     "Империо": ["#b394f0", "◎"],
+    "Зачарованные снежки": ["#ffffff", "❄"],
+    "Губрайтов огонь": ["#ffb13d", "🔥"],
+    "Трансгрессия": ["#b9d4ff", "◌"],
+    "Фиделиус": ["#d9c4ff", "ᛟ"],
 };
 
 function castEffect(svg, name, score) {
@@ -1722,9 +1849,217 @@ function castEffect(svg, name, score) {
     svg.classList.add(`hp_cast_${grade}`);
 }
 
+// Magic that is not a wave of the wand: each has a small trial of its own
+const RITES = {
+    "Трансгрессия": { kind: "release", seconds: 6 },
+    "Запретная черта": { kind: "orbit", seconds: 6 },
+    "Табу": { kind: "still", seconds: 5 },
+    "Зачарованные снежки": { kind: "catch", seconds: 7, goal: 9 },
+    "Приори Инкантатем": { kind: "duel", seconds: 7 },
+    "Губрайтов огонь": { kind: "flame", seconds: 7 },
+    "Фиделиус": { kind: "memory", seconds: 12, goal: 5 },
+};
+
+function riteSpell(name) {
+    const { kind, seconds, goal } = RITES[name];
+    const hint = {
+        release: L("Нацеленность, настойчивость, неспешность: зажми и отпусти, когда кольцо совпадёт с пунктирным. Промахнёшься, расщепит.", "Destination, determination, deliberation: hold, and let go when the ring meets the dotted one. Miss and you splinch."),
+        orbit: L("Зажми искру и веди черту по кругу, не сходя с неё.", "Hold the spark and draw the line around the circle without leaving it."),
+        still: L("Имя нельзя называть: зажми круг и не шевелись.", "The name must not be spoken: hold the circle and do not move."),
+        catch: L("Нажимай на снежки, пока они не улетели.", "Tap the snowballs before they fly off."),
+        duel: L("Палочки сцепились: нажимай часто и гони огненную бусину к противнику.", "The wands are locked: tap fast and drive the bead of light to your opponent."),
+        flame: L("Держи палец, чтобы раздуть огонь, отпускай, чтобы остыл. Удержи язык пламени в золотой полосе.", "Hold to feed the fire, let go to cool it. Keep the flame inside the golden band."),
+        memory: L("Тайна доверена тебе: запомни порядок рун и повтори.", "The secret is entrusted to you: remember the order of the runes and repeat it."),
+    }[kind];
+    return new Promise((resolve) => {
+        const modal = getModal();
+        modal.innerHTML = `
+            <div id="hp_quiz_box">
+                <div id="hp_quiz_title">${T(name)}!</div>
+                <div id="hp_quiz_question">${hint}</div>
+                <div class="hp_timer"><i style="animation-play-state: paused"></i></div>
+                <svg id="hp_trace" class="hp_rite" data-kind="${kind}" viewBox="0 0 300 300"></svg>
+                <div id="hp_quiz_reveal"></div>
+                <div class="hp_actions"><button id="hp_spell_done">${L("Пропустить", "Skip")}</button></div>
+            </div>`;
+        const svg = modal.querySelector("#hp_trace");
+        const bar = modal.querySelector(".hp_timer i");
+        bar.style.animationDuration = `${seconds}s`;
+        const add = (tag, attrs, text) => {
+            const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+            for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+            if (text !== undefined) el.textContent = text;
+            return svg.appendChild(el);
+        };
+        const set = (el, attrs) => Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+        const point = (e) => new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+        const near = (p, x, y, r) => !!p && Math.hypot(p.x - x, p.y - y) <= r;
+
+        let score = null, started = null, timer = null, frame = null, pointer = null, held = null, last = 0;
+        const finish = (share) => {
+            if (score !== null || !svg.isConnected) return;
+            clearTimeout(timer);
+            cancelAnimationFrame(frame);
+            bar.style.animationPlayState = "paused";
+            score = Math.round(100 * Math.pow(Math.max(0, Math.min(1, share)), 1.5));
+            modal.querySelector("#hp_quiz_reveal").textContent = `${score}%, ${spellGrade(score)}`;
+            modal.querySelector("#hp_spell_done").textContent = L("Дальше", "Next");
+            castEffect(svg, name, score);
+        };
+        // every rite: down(point), up(), tick(ms since last frame, ms since start), result()
+        const rite = { down: () => {}, up: () => {}, tick: () => {}, result: () => 0 };
+        const start = () => {
+            if (started !== null) return;
+            started = last = performance.now();
+            bar.style.animationPlayState = "running";
+            timer = setTimeout(() => finish(rite.result()), seconds * 1000);
+            const loop = (now) => {
+                if (score !== null) return;
+                rite.tick(Math.max(0, now - last), now - started);
+                last = now;
+                if (score === null) frame = requestAnimationFrame(loop);
+            };
+            frame = requestAnimationFrame(loop);
+        };
+
+        if (kind === "release") {
+            add("circle", { class: "hp_goal", cx: 150, cy: 150, r: 100 });
+            const ring = add("circle", { class: "hp_main", cx: 150, cy: 150, r: 20 });
+            let r = 20;
+            rite.down = () => { start(); held = true; };
+            rite.tick = (dt) => {
+                if (!held) return;
+                r = Math.min(140, r + dt * 0.11);
+                set(ring, { r });
+                if (r >= 140) finish(0);
+            };
+            rite.up = () => { if (held) finish(1 - Math.abs(r - 100) / 40); };
+        } else if (kind === "orbit") {
+            add("circle", { class: "hp_goal", cx: 150, cy: 150, r: 100 });
+            const line = add("path", { class: "hp_main", d: "" });
+            const spark = add("circle", { class: "hp_orb", cx: 150, cy: 50, r: 14 });
+            let angle = 0;
+            rite.down = (p) => { if (near(p, 150 + 100 * Math.sin(angle), 150 - 100 * Math.cos(angle), 34)) { start(); held = true; } };
+            rite.tick = () => {
+                if (!held || !pointer) return;
+                const off = Math.abs(Math.hypot(pointer.x - 150, pointer.y - 150) - 100);
+                let a = Math.atan2(pointer.x - 150, 150 - pointer.y);
+                if (a < 0) a += 2 * Math.PI;
+                const step = (a - angle + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
+                if (off > 30) return finish(angle / (2 * Math.PI)); // stepped over the line
+                if (step <= 0 || step > 0.7) return;
+                angle = Math.min(2 * Math.PI, angle + step);
+                const x = 150 + 100 * Math.sin(angle), y = 150 - 100 * Math.cos(angle);
+                set(spark, { cx: x, cy: y });
+                set(line, { d: angle >= 6.2 ? "M150 50A100 100 0 1 1 149.9 50" : `M150 50A100 100 0 ${angle > Math.PI ? 1 : 0} 1 ${x} ${y}` });
+                if (angle >= 6.2) finish(1);
+            };
+            rite.result = () => angle / (2 * Math.PI);
+        } else if (kind === "still") {
+            add("circle", { class: "hp_goal", cx: 150, cy: 150, r: 60 });
+            add("circle", { class: "hp_orb", cx: 150, cy: 150, r: 30 });
+            let origin = null, time = 0;
+            rite.down = (p) => { if (near(p, 150, 150, 45)) { start(); origin = p; held = true; } };
+            rite.tick = (dt) => {
+                if (!held || !pointer) return;
+                if (!near(pointer, origin.x, origin.y, 9)) return finish(time / (seconds * 1000));
+                time += dt;
+            };
+            rite.up = () => { if (held) finish(time / (seconds * 1000)); };
+            rite.result = () => time / (seconds * 1000);
+        } else if (kind === "catch") {
+            let caught = 0, age = 0;
+            const ball = add("circle", { class: "hp_orb", cx: 150, cy: 150, r: 24 });
+            const count = add("text", { x: 150, y: 24 }, `0/${goal}`);
+            const move = () => { age = 0; set(ball, { cx: 40 + Math.random() * 220, cy: 60 + Math.random() * 200 }); };
+            rite.down = (p) => {
+                if (!near(p, +ball.getAttribute("cx"), +ball.getAttribute("cy"), 32)) return;
+                start();
+                count.textContent = `${++caught}/${goal}`;
+                move();
+                if (caught >= goal) finish(1);
+            };
+            rite.tick = (dt) => { if ((age += dt) > 850) move(); };
+            rite.result = () => caught / goal;
+        } else if (kind === "duel") {
+            add("line", { class: "hp_goal", x1: 30, y1: 150, x2: 270, y2: 150 });
+            const bead = add("circle", { class: "hp_orb", cx: 150, cy: 150, r: 20 });
+            let x = 150;
+            const draw = () => set(bead, { cx: x });
+            rite.down = () => { start(); x = Math.min(270, x + 11); draw(); if (x >= 270) finish(1); };
+            rite.tick = (dt, since) => {
+                x -= dt * (0.04 + since * 0.000006); // the other wand pushes harder with time
+                draw();
+                if (x <= 30) finish(0);
+            };
+            rite.result = () => (x - 30) / 240;
+        } else if (kind === "flame") {
+            add("rect", { class: "hp_goal", x: 90, y: 80, width: 120, height: 70 });
+            const fire = add("rect", { class: "hp_orb", x: 125, y: 260, width: 50, height: 20, rx: 24 });
+            let level = 20, good = 0;
+            rite.down = () => { start(); held = true; };
+            rite.up = () => { held = false; };
+            rite.tick = (dt) => {
+                level = Math.max(20, Math.min(260, level + dt * (held ? 0.13 : -0.1)));
+                set(fire, { y: 280 - level, height: level });
+                const top = 280 - level;
+                if (top >= 80 && top <= 150) good += dt;
+            };
+            rite.result = () => good / (seconds * 1000 * 0.65);
+        } else if (kind === "memory") {
+            const runes = ["ᚠ", "ᚱ", "ᛉ", "ᛟ"];
+            const spots = [[90, 90], [210, 90], [90, 210], [210, 210]];
+            const order = Array.from({ length: goal }, () => Math.floor(Math.random() * 4));
+            const buttons = spots.map(([x, y], i) => {
+                const b = add("circle", { class: "hp_orb", cx: x, cy: y, r: 46 });
+                add("text", { x, y: y + 2 }, runes[i]);
+                return b;
+            });
+            const flash = (i) => { buttons[i].classList.add("hp_lit"); setTimeout(() => buttons[i].classList.remove("hp_lit"), 350); };
+            let step = 0, ready = false;
+            order.forEach((i, n) => setTimeout(() => svg.isConnected && flash(i), 700 + n * 600));
+            setTimeout(() => { ready = true; }, 700 + goal * 600);
+            rite.down = (p) => {
+                if (!ready) return;
+                const i = spots.findIndex(([x, y]) => near(p, x, y, 50));
+                if (i < 0) return;
+                start();
+                flash(i);
+                if (i !== order[step]) return finish(step / goal);
+                if (++step >= goal) finish(1);
+            };
+            rite.result = () => step / goal;
+        }
+
+        svg.addEventListener("pointerdown", (e) => {
+            if (score !== null) return;
+            pointer = point(e);
+            svg.setPointerCapture(e.pointerId);
+            rite.down(pointer);
+        });
+        svg.addEventListener("pointermove", (e) => { if (pointer) pointer = point(e); });
+        const release = () => {
+            if (score === null) rite.up();
+            pointer = null;
+        };
+        svg.addEventListener("pointerup", release);
+        svg.addEventListener("pointercancel", release);
+        const watcher = new MutationObserver(() => {
+            if (svg.isConnected) return;
+            watcher.disconnect();
+            clearTimeout(timer);
+            cancelAnimationFrame(frame);
+            resolve(score);
+        });
+        watcher.observe(document.body, { childList: true, subtree: true });
+        modal.querySelector("#hp_spell_done").addEventListener("click", closeQuizModal);
+    });
+}
+
 // Opens the tracing window; resolves with the score, or null if skipped
 function traceSpell([name, , path]) {
     if (FORCE_SPELLS[name]) return forceSpell(name);
+    if (RITES[name]) return riteSpell(name);
     return new Promise((resolve) => {
         const modal = getModal();
         modal.innerHTML = `
@@ -2769,7 +3104,7 @@ function renderPanel() {
         <label class="hp_check"><input type="checkbox" id="hp_infoblock" ${ensureSettings().infoblock ? "checked" : ""} /> ${L("Инфоблок под ответами", "Infoblock under replies")}</label>
         <label class="hp_check"><input type="checkbox" id="hp_spells" ${ensureSettings().spells !== false ? "checked" : ""} /> ${L("Мини-игры: чары, зелья, травы", "Mini-games: spells, potions, herbs")}</label>
         <div class="hp_actions"><button data-game="potion">🧪 ${L("Сварить зелье", "Brew a potion")}</button><button data-game="herb">🌿 ${L("Мандрагора", "Mandrake")}</button></div>
-        <select id="hp_cast_name">${SPELLS.map(([n], i) => `<option value="${i}">${T(n)}</option>`).join("")}</select>
+        <select id="hp_cast_name">${SPELLS.map(([n], i) => [T(n), i]).sort((a, b) => a[0].localeCompare(b[0])).map(([n, i]) => `<option value="${i}">${n}</option>`).join("")}</select>
         <div class="hp_actions"><button id="hp_cast">${L("Колдовать", "Cast")}</button><button id="hp_practice">${L("Потренироваться", "Practise")}</button></div>
         ${data.spell?.pending ? `<div class="hp_status">${data.spell.name ? T(data.spell.name) : L("Урок", "Class")}: ${data.spell.score}%. ${L("Теперь отправь сообщение.", "Now send your message.")}</div>` : ""}
         <label class="hp_check">${L("Тема", "Theme")}</label>
@@ -2842,7 +3177,7 @@ function createPanel() {
     const wrapper = document.createElement("div");
     wrapper.id = "house_points_wrapper";
     wrapper.innerHTML = `
-        <button id="house_points_header">${L("Баллы факультетов", "House Points")} <small>6.17</small> <span id="hp_toggle">▾</span></button>
+        <button id="house_points_header">${L("Баллы факультетов", "House Points")} <small>6.19</small> <span id="hp_toggle">▾</span></button>
         <div id="house_points_panel"></div>
         <div id="house_points_controls">
             <button id="hp_reset">${L("Сбросить баллы", "Reset points")}</button>
