@@ -1641,7 +1641,7 @@ function scoreTrace(guide, stroke) {
 const FORCE_SPELLS = {
     "Империо": { kind: "follow", seconds: 6 },
     "Круцио": { kind: "tap", seconds: 5, goal: 32 },
-    "Авада Кедавра": { kind: "hold", seconds: 4 },
+    "Авада Кедавра": { kind: "charge", seconds: 5 },
 };
 
 function forceSpell(name) {
@@ -1649,7 +1649,7 @@ function forceSpell(name) {
     const hint = {
         follow: L("Зажми круг и веди за ним: чужая воля вырывается.", "Press the circle and follow it: the other mind struggles."),
         tap: L("Нажимай на круг как можно чаще.", "Tap the circle as fast as you can."),
-        hold: L("Зажми круг и не отпускай, пока не кончится время. Попытка одна.", "Press and hold the circle until the time runs out. One attempt."),
+        charge: L("Зажми круг — тьма будет сгущаться. Отпусти точно в миг, когда всё вокруг на долю секунды замрёт: раньше — не хватило решимости, позже — момент упущен. Попытка одна.", "Press and hold — the dark will thicken. Let go the instant everything seems to freeze for a heartbeat: too soon, and your will wasn't enough; too late, and the moment is gone. One attempt."),
     }[kind];
     return new Promise((resolve) => {
         const modal = getModal();
@@ -1664,6 +1664,9 @@ function forceSpell(name) {
                 <div id="hp_quiz_reveal"></div>
                 <div class="hp_actions"><button id="hp_spell_done">${L("Пропустить", "Skip")}</button></div>
             </div>`;
+        const box = modal.querySelector("#hp_quiz_box");
+        box.classList.add("hp_dread");
+        box.dataset.kind = kind;
         const svg = modal.querySelector("#hp_trace");
         const orb = svg.querySelector(".hp_orb");
         const text = svg.querySelector("text");
@@ -1677,6 +1680,8 @@ function forceSpell(name) {
         let inside = 0;
         let last = 0;
         let taps = 0;
+        let peakStart = null;
+        let peakEnd = null;
         const center = { x: 150, y: 150 };
         const point = (e) => new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
         const onOrb = () => !!pointer && Math.hypot(pointer.x - center.x, pointer.y - center.y) <= 48;
@@ -1693,8 +1698,39 @@ function forceSpell(name) {
             modal.querySelector("#hp_spell_done").textContent = L("Дальше", "Next");
             castEffect(svg, name, score);
         };
+        const finishCharge = (elapsed) => {
+            if (score !== null || !svg.isConnected) return;
+            clearTimeout(timer);
+            cancelAnimationFrame(frame);
+            bar.style.animationPlayState = "paused";
+            box.classList.remove("hp_peak");
+            let label;
+            if (elapsed < peakStart) {
+                score = Math.round(15 * (elapsed / peakStart));
+                label = L("Ты разжал пальцы раньше, чем намерение успело созреть.", "You let go before your will had fully formed.");
+            } else if (elapsed <= peakEnd) {
+                const center = (peakStart + peakEnd) / 2;
+                const half = (peakEnd - peakStart) / 2;
+                const closeness = 1 - Math.abs(elapsed - center) / half;
+                score = Math.round(70 + 30 * closeness);
+                label = L("Отпущено точно в нужный миг.", "Released at exactly the right instant.");
+            } else {
+                const over = elapsed - peakEnd;
+                score = Math.max(5, Math.round(40 - over / 40));
+                label = L("Момент уже прошёл, пока ты колебался.", "The moment had already passed while you hesitated.");
+            }
+            svg.classList.remove("hp_active");
+            modal.querySelector("#hp_quiz_reveal").textContent = `${label} ${score}%, ${spellGrade(score)}`;
+            modal.querySelector("#hp_spell_done").textContent = L("Дальше", "Next");
+            castEffect(svg, name, score);
+        };
         const tick = (now) => {
             if (score !== null) return;
+            const elapsedForDread = now - started;
+            box.style.setProperty("--intensity", String(Math.min(1, elapsedForDread / (seconds * 1000))));
+            if (kind === "charge") {
+                box.classList.toggle("hp_peak", elapsedForDread >= peakStart && elapsedForDread <= peakEnd);
+            }
             if (kind === "follow") {
                 const t = (now - started) / 1000;
                 center.x = 150 + 75 * Math.sin(t * 1.9);
@@ -1715,8 +1751,12 @@ function forceSpell(name) {
         // the clock starts with the first touch of the circle
         const start = () => {
             started = last = performance.now();
+            if (kind === "charge") {
+                peakStart = 1800 + Math.random() * 900; // the right instant arrives somewhere between 1.8s and 2.7s in
+                peakEnd = peakStart + 380;
+            }
             bar.style.animationPlayState = "running";
-            timer = setTimeout(finish, seconds * 1000);
+            timer = setTimeout(() => (kind === "charge" ? finishCharge(seconds * 1000) : finish()), seconds * 1000);
             frame = requestAnimationFrame(tick);
         };
         svg.addEventListener("pointerdown", (e) => {
@@ -1734,7 +1774,7 @@ function forceSpell(name) {
         });
         const release = () => {
             pointer = null;
-            if (kind === "hold" && started !== null) finish();
+            if (kind === "charge" && started !== null && score === null) finishCharge(performance.now() - started);
         };
         svg.addEventListener("pointerup", release);
         svg.addEventListener("pointercancel", release);
@@ -3177,7 +3217,7 @@ function createPanel() {
     const wrapper = document.createElement("div");
     wrapper.id = "house_points_wrapper";
     wrapper.innerHTML = `
-        <button id="house_points_header">${L("Баллы факультетов", "House Points")} <small>6.19</small> <span id="hp_toggle">▾</span></button>
+        <button id="house_points_header">${L("Баллы факультетов", "House Points")} <small>6.20</small> <span id="hp_toggle">▾</span></button>
         <div id="house_points_panel"></div>
         <div id="house_points_controls">
             <button id="hp_reset">${L("Сбросить баллы", "Reset points")}</button>
