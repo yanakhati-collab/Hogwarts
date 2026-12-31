@@ -2730,6 +2730,39 @@ function hiss(ac, { at = 0, length = 0.2, volume = 0.1, filter = "bandpass", fre
     source.start(start, Math.random(), length + 0.02);
 }
 
+// a Mandrake's voice: two rough tones with a trembling pitch, like a furious baby
+function wail(ac, { freq, length, volume, at = 0, shake = 11 }) {
+    const start = ac.currentTime + at;
+    const band = ac.createBiquadFilter();
+    const gain = ac.createGain();
+    const wobble = ac.createOscillator();
+    const depth = ac.createGain();
+    band.type = "bandpass";
+    band.frequency.value = freq * 2.2;
+    band.Q.value = 1.3;
+    wobble.frequency.value = shake;
+    depth.gain.value = freq * 0.09;
+    wobble.connect(depth);
+    for (const detune of [1, 1.013]) {
+        const osc = ac.createOscillator();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(freq * detune * 0.75, start);
+        osc.frequency.linearRampToValueAtTime(freq * detune, start + length * 0.25);
+        osc.frequency.linearRampToValueAtTime(freq * detune * 0.7, start + length);
+        depth.connect(osc.frequency);
+        osc.connect(band);
+        osc.start(start);
+        osc.stop(start + length + 0.02);
+    }
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(volume, start + 0.04);
+    gain.gain.setValueAtTime(volume, start + length * 0.7);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
+    band.connect(gain).connect(ac.destination);
+    wobble.start(start);
+    wobble.stop(start + length + 0.02);
+}
+
 function sound(kind, score = 0) {
     const ac = audio();
     if (!ac) return;
@@ -2741,6 +2774,18 @@ function sound(kind, score = 0) {
         hiss(ac, { length: rnd(0.015, 0.05), volume: rnd(0.03, 0.09), freq: rnd(1500, 4500) });
     } else if (kind === "sparkle") {
         tone(ac, { freq: rnd(1400, 2600), length: 0.35, volume: 0.025 });
+    } else if (kind === "soil") {
+        hiss(ac, { length: rnd(0.08, 0.16), volume: rnd(0.07, 0.12), filter: "lowpass", freq: rnd(700, 1400), to: 250 });
+    } else if (kind === "whimper") {
+        wail(ac, { freq: rnd(330, 430), length: 0.35, volume: 0.07, shake: 7 });
+    } else if (kind === "scream") {
+        wail(ac, { freq: rnd(720, 900), length: 0.45, volume: 0.16 });
+    } else if (kind === "shriek") {
+        wail(ac, { freq: 980, length: 1.4, volume: 0.17, shake: 16 });
+        wail(ac, { freq: 1370, length: 1.2, volume: 0.09, at: 0.05, shake: 19 });
+    } else if (kind === "coo") {
+        wail(ac, { freq: 300, length: 0.3, volume: 0.06, shake: 5 });
+        wail(ac, { freq: 420, length: 0.45, volume: 0.06, at: 0.3, shake: 5 });
     } else if (kind === "croak") {
         // "kva": a few very fast rough pulses, the second croak a little higher
         for (const [from, pitch] of [[0, 1], [0.24, 1.18]]) {
@@ -3040,8 +3085,18 @@ function mandrakeGame() {
         const bed = stage.querySelector(".hp_bed");
         const plant = stage.querySelector(".hp_plant");
         const meter = stage.querySelector(".hp_meter i");
-        let pulled = 0, noise = 0, held = null;
-        const finishWith = (value) => { burstFX(bed, value); done(value); };
+        let pulled = 0, noise = 0, held = null, over = false, rustled = 0, cried = 0;
+        const finishWith = (value) => {
+            if (over) return;
+            over = true;
+            if (noise >= 100) sound("shriek");
+            else if (value >= 45) {
+                sound("plop");
+                sound("coo");
+            } else sound("scream");
+            burstFX(bed, value);
+            done(value);
+        };
         const rim = bed.clientWidth * (251 / 760) * 0.72; // height of the planter's front wall
         plant.style.bottom = `${rim - 130}px`;
         plant.style.clipPath = "inset(0 0 128px 0)";
@@ -3056,6 +3111,7 @@ function mandrakeGame() {
         bed.addEventListener("pointerdown", (e) => {
             bed.setPointerCapture(e.pointerId);
             held = { y: e.clientY, time: performance.now() };
+            if (!over) sound("soil");
         });
         bed.addEventListener("pointermove", (e) => {
             if (!held) return;
@@ -3067,6 +3123,15 @@ function mandrakeGame() {
             if (up <= 0) return;
             if (speed > 70) noise += (speed - 70) * 0.12;
             pulled = Math.min(140, pulled + up);
+            if (!over && now - rustled > 170) {
+                rustled = now;
+                sound("soil");
+            }
+            // it grumbles when disturbed and screams once it is angry
+            if (!over && noise > 12 && noise < 100 && now - cried > (noise > 50 ? 450 : 900)) {
+                cried = now;
+                sound(noise > 50 ? "scream" : "whimper");
+            }
             show();
             if (noise >= 100) finishWith(0);
             else if (pulled >= 140) finishWith(100 - noise);
@@ -3691,7 +3756,7 @@ function createPanel() {
     const wrapper = document.createElement("div");
     wrapper.id = "house_points_wrapper";
     wrapper.innerHTML = `
-        <button id="house_points_header">${L("Баллы факультетов", "House Points")} <small>6.26</small> <span id="hp_toggle">▾</span></button>
+        <button id="house_points_header">${L("Баллы факультетов", "House Points")} <small>6.27</small> <span id="hp_toggle">▾</span></button>
         <div id="house_points_panel"></div>
         <div id="house_points_controls">
             <button id="hp_reset">${L("Сбросить баллы", "Reset points")}</button>
