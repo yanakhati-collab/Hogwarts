@@ -2187,14 +2187,22 @@ function traceSpell([name, , path]) {
     });
 }
 
+// How well another character's spell comes off. People at a school of magic mostly manage:
+// about 8% misfire, 14% weak, 58% good, 20% brilliant.
+function rollLuck() {
+    const roll = Math.random();
+    const [from, to] = roll < 0.08 ? [15, 44] : roll < 0.22 ? [45, 69] : roll < 0.8 ? [70, 89] : [90, 100];
+    return from + Math.floor(Math.random() * (to - from + 1));
+}
+
 function setSpellPrompt() {
     const data = getChatData();
     const lines = [];
     if (ensureSettings().spells !== false) {
         if (data.spell?.text) lines.push(data.spell.text);
         else if (data.spell) lines.push(L(`{{user}} колдует «${data.spell.name}», точность ${data.spell.score}%, ${spellGrade(data.spell.score)}. ${data.spell.mishap ?? ""} Опиши результат именно так, не называя цифр.`, `{{user}} casts "${T(data.spell.name)}", accuracy ${data.spell.score}%, ${spellGrade(data.spell.score)}. ${data.spell.mishap ?? ""} Describe exactly this result without naming numbers.`));
-        data.luck ??= Math.floor(Math.random() * 101);
-        lines.push(L(`Если другой персонаж колдует в этом ответе, его удача ${data.luck}%, ${spellGrade(data.luck)}.${data.luck < 45 ? " У него должна случиться неприятная осечка." : ""} Цифры в тексте не называй.`, `If another character casts a spell in this reply, their luck is ${data.luck}%, ${spellGrade(data.luck)}.${data.luck < 45 ? " They must suffer an unpleasant misfire." : ""} Do not name numbers in the text.`));
+        data.luck ??= rollLuck();
+        lines.push(L(`Если другой персонаж колдует в этом ответе, его удача ${data.luck}%, ${spellGrade(data.luck)}.${data.luck < 45 ? " У него должна случиться неприятная осечка." : ""} Цифры в тексте не называй. Это касается только учеников: профессора и опытные взрослые волшебники колдуют уверенно и ошибаются, лишь если им помешали по сюжету.`, `If another character casts a spell in this reply, their luck is ${data.luck}%, ${spellGrade(data.luck)}.${data.luck < 45 ? " They must suffer an unpleasant misfire." : ""} Do not name numbers in the text. This applies to students only: professors and experienced adult wizards cast reliably and fail only if something in the story gets in their way.`));
         lines.push(L("Покажи, как на результат заклинания реагируют окружающие (одноклассники, профессор, друзья) — смех, аплодисменты, подколка, неодобрение и т.п., — а не только голый итог самого заклинания.", "Show how those around react to the spell (classmates, the professor, friends): laughter, applause, teasing, disapproval and so on, not just the bare result."));
     }
     getContext().setExtensionPrompt("hp_spell", lines.join("\n"), 1, 1);
@@ -2242,7 +2250,8 @@ function rollbackLastReply() {
 function onGenerationStarted(type, params, dryRun) {
     if (dryRun || !isEnabled()) return;
     if (type === "swipe" || type === "regenerate") rollbackLastReply();
-    getChatData().luck = Math.floor(Math.random() * 101);
+    // a continued or background generation is not a new reply, so the same luck stays
+    if (type !== "continue" && type !== "quiet") getChatData().luck = rollLuck();
     setSpellPrompt();
     setInfoPrompt();
 }
@@ -3833,7 +3842,7 @@ function createPanel() {
     const wrapper = document.createElement("div");
     wrapper.id = "house_points_wrapper";
     wrapper.innerHTML = `
-        <button id="house_points_header">${L("Баллы факультетов", "House Points")} <small>6.28</small> <span id="hp_toggle">▾</span></button>
+        <button id="house_points_header">${L("Баллы факультетов", "House Points")} <small>6.29</small> <span id="hp_toggle">▾</span></button>
         <div id="house_points_panel"></div>
         <div id="house_points_controls">
             <button id="hp_reset">${L("Сбросить баллы", "Reset points")}</button>
