@@ -993,6 +993,23 @@ function infoCard(info) {
         </div>`;
 }
 
+// word stems, so that a rumour retold in other words or cases is still recognised
+const newsWords = (text) => new Set((String(text).toLowerCase().match(/[\p{L}\d]{4,}/gu) || []).map((w) => w.slice(0, 5)));
+
+function isOldNews(text, messageId) {
+    if (/^(?:нет(?:\s+нов|\.?$)|без\s+нов|ничего\s+нов|no\s+new|none\b|nothing\s+new|n\/a)/i.test(text.trim())) return true;
+    const words = newsWords(text);
+    return getContext().chat.slice(0, Number(messageId)).some((m) => {
+        const old = m.extra?.[INFO_KEY]?.prophet;
+        if (!old) return false;
+        if (old.trim().toLowerCase() === text.trim().toLowerCase()) return true;
+        const before = newsWords(old);
+        const same = [...words].filter((w) => before.has(w)).length;
+        const size = Math.min(words.size, before.size);
+        return size >= 3 && same / size >= 0.6;
+    });
+}
+
 function renderInfo(messageId) {
     const mes = document.querySelector(`.mes[mesid="${messageId}"] .mes_block`);
     if (!mes) return;
@@ -1003,7 +1020,8 @@ function renderInfo(messageId) {
     card.className = "hpi-card";
     card.dataset.house = getChatData().assignedHouse || "";
     card.open = ensureSettings().infoOpen !== false;
-    card.innerHTML = infoCard(info);
+    // the Prophet is printed only when it has something new
+    card.innerHTML = infoCard(info.prophet && isOldNews(info.prophet, messageId) ? { ...info, prophet: "" } : info);
     card.querySelector(":scope > summary").addEventListener("click", () => {
         ensureSettings().infoOpen = !card.open; // the state after this click
         saveSettingsDebounced();
@@ -1024,7 +1042,7 @@ function setInfoPrompt() {
     }
     const data = getChatData();
     const previous = [...(context.chat || [])].reverse().find((m) => m.extra?.[INFO_KEY])?.extra[INFO_KEY];
-    const last = previous ? INFO_FIELDS.filter((k) => previous[k]).map((k) => `${k}: ${previous[k]}`).join("\n") : "";
+    const last = previous ? INFO_FIELDS.filter((k) => k !== "prophet" && previous[k]).map((k) => `${k}: ${previous[k]}`).join("\n") : "";
     const template = L(
         `<!--hp_info
 date: день и месяц в игре
@@ -1034,7 +1052,7 @@ people: Имя — что делает; Имя — что делает
 thoughts: Имя: короткая невысказанная мысль; Имя: мысль (только не {{user}})
 echo: к чему может привести то, что сейчас произошло
 pocket: что у {{user}} с собой; через точку с запятой
-prophet: короткая заметка «Ежедневного пророка» или школьный слух
+prophet: только НОВАЯ заметка «Ежедневного пророка» или новый школьный слух, иначе -
 owl: письмо или записка для {{user}}, если пришла, иначе -
 -->`,
         `<!--hp_info
@@ -1045,7 +1063,7 @@ people: Name — what they are doing; Name — what they are doing
 thoughts: Name: a short unspoken thought; Name: a thought (never {{user}})
 echo: what the latest events may lead to
 pocket: what {{user}} carries; separated by semicolons
-prophet: a short Daily Prophet item or a school rumour
+prophet: only a NEW Daily Prophet item or a new school rumour, otherwise -
 owl: a letter or note for {{user}} if one arrived, otherwise -
 -->`);
     const intro = L(
@@ -1054,7 +1072,9 @@ owl: a letter or note for {{user}} if one arrived, otherwise -
     const year = data.year ? L(`\nУчебный год ${data.year}/${data.year + 1}.`, `\nSchool year ${data.year}/${data.year + 1}.`) : "";
     const weekday = L(`\nДень недели в игре: ${formatTime(data.time).split(" ")[0]}. Дата должна с ним сходиться.`, `\nIn-game weekday: ${formatTime(data.time).split(" ")[0]}. The date must match it.`);
     const before = last ? `\n${L("Прошлое состояние, продолжай от него:", "Previous state, continue from it:")}\n${last}` : "";
-    context.setExtensionPrompt(INFO_KEY, `${intro}\n${template}${year}${weekday}${before}`, 1, 0);
+    const printed = [...new Set((context.chat || []).map((m) => m.extra?.[INFO_KEY]?.prophet).filter(Boolean))].slice(-5);
+    const news = printed.length ? `\n${L("Эти новости уже были, не повторяй и не пересказывай их:", "Already printed, do not repeat or retell:")}\n${printed.join("\n")}` : "";
+    context.setExtensionPrompt(INFO_KEY, `${intro}\n${template}${year}${weekday}${before}${news}`, 1, 0);
 }
 
 function setInfoblock(enabled) {
@@ -2062,7 +2082,7 @@ function castEffect(svg, name, score) {
 let lastTrail = 0;
 function wandTrail(e) {
     const svg = e.target.closest?.("#hp_quiz_box svg");
-    if (!svg || performance.now() - lastTrail < 60) return;
+    if (!svg || performance.now() - lastTrail < 90) return;
     lastTrail = performance.now();
     const box = svg.closest("#hp_quiz_box");
     const rect = box.getBoundingClientRect();
@@ -2295,7 +2315,7 @@ function traceSpell([name, , path]) {
                 <div id="hp_quiz_question">${L("Веди от светлой точки туда, куда бежит искра, не отрывая. Срежешь или пойдёшь не тем путём, чары не сработают.", "Start at the bright dot and follow the spark without lifting your wand. Cut a corner or go the wrong way and the spell fails.")}</div>
                 <div class="hp_timer"><i></i></div>
                 <svg id="hp_trace" viewBox="0 0 300 300">
-                    <path class="hp_guide" d="${path}"/><circle class="hp_start" r="10"/><polyline class="hp_ink" points=""/><circle class="hp_hint" r="6"><animateMotion dur="1.8s" repeatCount="indefinite" path="${path}"/></circle>
+                    <path class="hp_guide" d="${path}"/><circle class="hp_start" r="10"/><path class="hp_inkglow" d=""/><path class="hp_ink" d=""/><circle class="hp_hint" r="6"><animateMotion dur="1.8s" repeatCount="indefinite" path="${path}"/></circle>
                 </svg>
                 <div id="hp_quiz_reveal"></div>
                 <div class="hp_actions"><button id="hp_spell_done">${L("Пропустить", "Skip")}</button></div>
@@ -2311,7 +2331,21 @@ function traceSpell([name, , path]) {
         let score = null;
         const point = (e) => new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
         const timed = ({ x, y }) => ({ x, y, t: elapsed() });
-        const draw = () => svg.querySelector(".hp_ink").setAttribute("points", stroke.map((p) => `${p.x},${p.y}`).join(" "));
+        const inks = svg.querySelectorAll(".hp_inkglow, .hp_ink");
+        let pending = 0;
+        // a smooth curve through the midpoints, redrawn at most once per screen frame
+        const draw = () => {
+            pending = 0;
+            if (!stroke) return;
+            let d = `M${stroke[0].x} ${stroke[0].y}`;
+            for (let i = 1; i < stroke.length - 1; i++) {
+                const a = stroke[i], b = stroke[i + 1];
+                d += `Q${a.x} ${a.y} ${(a.x + b.x) / 2} ${(a.y + b.y) / 2}`;
+            }
+            const last = stroke[stroke.length - 1];
+            d += `L${last.x} ${last.y}`;
+            for (const ink of inks) ink.setAttribute("d", d);
+        };
         // the longer the movement, the more time; lower these numbers to make it harder
         const seconds = 2 + length / 220;
         const bar = modal.querySelector(".hp_timer i");
@@ -2324,6 +2358,7 @@ function traceSpell([name, , path]) {
             clearTimeout(timer);
             bar.style.animationPlayState = "paused";
             guidePath.style.animationPlayState = "paused";
+            draw();
             score = stroke ? scoreTrace(guide, stroke) : 0;
             const wrong = stroke && score === 0;
             modal.querySelector("#hp_quiz_reveal").textContent = wrong
@@ -2341,8 +2376,10 @@ function traceSpell([name, , path]) {
         });
         svg.addEventListener("pointermove", (e) => {
             if (!stroke || score !== null) return;
-            stroke.push(timed(point(e)));
-            draw();
+            // every position the mouse or finger passed, not only one per frame
+            const moves = e.getCoalescedEvents?.();
+            for (const move of moves?.length ? moves : [e]) stroke.push(timed(point(move)));
+            pending ||= requestAnimationFrame(draw);
         });
         svg.addEventListener("pointerup", () => {
             if (!stroke || score !== null) return;

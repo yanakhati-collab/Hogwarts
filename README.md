@@ -2,7 +2,7 @@
 
 A Harry Potter roleplay extension for SillyTavern: house points, sorting, wands, timetable, spells, mini-games, story events and an in-chat infoblock. The interface is available in **English** and **Russian**.
 
-Author: **Jaskier** · Version 6.35.0
+Author: **Jaskier** · Version 6.37.0
 
 ## Installation
 

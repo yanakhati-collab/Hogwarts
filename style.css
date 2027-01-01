@@ -635,3 +635,10 @@ html.hp_theme_hufflepuff { --hpt-letter:"П"; }
 .hp_fx:not(.hp_fx_fail)::before { background: linear-gradient(90deg, var(--fx), transparent 28%, transparent 72%, var(--fx)); }
 .hp_fx:not(.hp_fx_fail) span { width: 1em; height: 1em; background: radial-gradient(circle, #fff 15%, var(--fx) 60%); clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); }
 #hp_trace.hp_cast_great, #hp_trace.hp_cast_good { animation: none; }
+
+/* Smooth drawing: the glow is a second wide line, filters on moving shapes made it stutter */
+#hp_trace .hp_inkglow { stroke: var(--hp-brass); stroke-width: 14; opacity: .28; }
+#hp_trace .hp_ink, #hp_trace .hp_hint, #hp_trace.hp_cast_great .hp_ink, #hp_trace.hp_cast_good .hp_ink { filter: none; }
+#hp_trace.hp_cast_great .hp_inkglow, #hp_trace.hp_cast_good .hp_inkglow { stroke: #ffd98a; opacity: .55; }
+#hp_trace.hp_cast_fail .hp_inkglow { opacity: 0; }
+.hp_aura { will-change: opacity; }
