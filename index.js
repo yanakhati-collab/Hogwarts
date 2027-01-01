@@ -1899,12 +1899,80 @@ const SPELL_LOOK = {
     "Фиделиус": ["#d9c4ff", "ᛟ"],
 };
 
+// Every spell brings its own element: [colour, movement, particles ("" is drawn by CSS), sound, spells]
+const SPELL_ELEMENTS = {
+    bubble: ["#a9e4ff", "rise", [""], "bubble", "Экскуро|Тергео|Скурдж|Чары пузыря|Чары головного пузыря|Эбублио"],
+    fire: ["#ff8a3d", "rise", ["🔥", ""], "crackle", "Инсендио|Инсендио Дуо|Инсендио Триа|Адское пламя|Лакарнум Инфламари|Заклятие пылающей руки|Чары горячего воздуха|Флагрейт|Губрайтов огонь"],
+    bluefire: ["#4fb4ff", "rise", [""], "crackle", "Синее пламя"],
+    water: ["#6cc4ff", "fall", ["💧"], "plop", "Агуаменти|Чары тушения|Чары осушения|Метеоложикс Реканто|Импервиус"],
+    ice: ["#d4f1ff", "fall", ["❄"], "chime", "Глациус|Замораживающие пламя чары|Иммобулюс|Петрификус Тоталус|Арресто Моментум|Импедимента|Зачарованные снежки|Дуро"],
+    slime: ["#8fd14f", "drip", ["", "", "🐌"], "squelch", "Ешь слизней|Мукус ад Наузеам|Гнойный сглаз|Фурункулус|Глиссео|Спонджифай"],
+    plant: ["#8ee06b", "pop", ["🌸", "🌿", "🌼", "🍃"], "chime", "Орхидеус|Гербивикус|Мелофорс|Мобилиарбус"],
+    snake: ["#6fdc7f", "float", ["🐍"], "sizzle", "Серпенсортиа|Випера Эванеско"],
+    bird: ["#ffe9a8", "rise", ["🐦", "🕊", "🪶"], "whoosh", "Авис|Оппуньо"],
+    bat: ["#b9a0e8", "float", ["🦇"], "squeak", "Летучемышиный сглаз"],
+    spider: ["#cfcfd8", "fall", ["🕷", "🕸"], "tick", "Арания Экзумай"],
+    feather: ["#e9f1ff", "rise", ["🪶"], "whoosh", "Вингардиум Левиоса|Чары левитации|Левикорпус|Либеракорпус|Асцендио|Аларте Аскендаре|Мобиликорпус|Локомотор|Пиертотум Локомотор|Десцендо"],
+    light: ["#fff3b0", "float", ["✦", "✧"], "chime", "Люмос|Люмос Максима|Люмос Солем|Экспекто Патронум"],
+    dark: ["#7d68b8", "float", [""], "whoosh", "Нокс|Обскуро|Дезиллюминационные чары|Чары невидимости|Чары недосягаемости|Эванеско|Делетриус|Фумос|Фиделиус"],
+    blast: ["#ffab4a", "pop", ["💥", "🪨", ""], "boom", "Бомбарда|Бомбарда Максима|Редукто|Конфринго|Экспульсо|Депримо|Дефодио"],
+    bolt: ["#ff6a6a", "pop", ["⚡", "✦"], "sizzle", "Ступефай|Экспеллиармус|Флиппендо|Депульсо|Релашио|Вермиллиус|Перикулум"],
+    shield: ["#8fb8ff", "pop", ["⬡", "🛡"], "chime", "Протего|Протего Горрибилис|Протего Максима|Протего Тоталум|Сальвио Гексиа|Партис Темпорус|Отталкивающие чары|Фините Инкантатем|Запретная черта"],
+    lock: ["#ffd76a", "float", ["🗝", "🔒", "✧"], "tick", "Алохомора|Абэрто|Коллопортус|Колловария|Диссендиум|Портус|Чары вечного приклеивания|Пакуйся"],
+    mend: ["#ffe3a3", "float", ["⚙", "✧", "🧩"], "chime", "Репаро|Окулус Репаро|Репарифарж|Чары замены|Гемино|Инаниматус Конжурус|Вера Верто"],
+    heal: ["#a8ffd0", "rise", ["✚", "✧", "🩹"], "chime", "Эпискеи|Вулнера Санентур|Анапнео|Ферула|Бракиум Эмендо"],
+    music: ["#c9a6ff", "rise", ["♪", "♫", "🎵"], "chime", "Кантис|Таранталлегра|Сонорус"],
+    hush: ["#b8c4d6", "float", ["🤫", "…"], "whoosh", "Квиетус|Силенцио|Муффлиато|Лэнглок|Мимбл Вимбл"],
+    laugh: ["#ff9ad5", "pop", ["😂", "✺", "🎈"], "squeak", "Риктусемпра|Титилландо|Веселящие чары|Риддикулус|Чары щекотки языка|Чары ватных ног|Подножка"],
+    mind: ["#d7b8ff", "float", ["?", "🌀", "👁"], "whoosh", "Обливиэйт|Легилименс|Конфундус|Конъюнктивитус|Табу"],
+    reveal: ["#ffe6a0", "float", ["🔍", "👣", "✧"], "chime", "Ревелио|Гоменум Ревелио|Спешиалис Ревелио|Апарекиум|Аппаре Вестигиум|Укажи мне|Приор Инкантато|Приори Инкантатем"],
+    cut: ["#ff7b8a", "pop", ["✂", "╱", "╲"], "whoosh", "Диффиндо|Сектумсемпра"],
+    size: ["#ffc9f0", "pop", ["⬆", "⬇", "✧"], "plop", "Энгоргио|Редуцио|Диминуэндо|Энгоргио Скуллус|Эректо|Гоморфус|Антеокулатия|Денсаугео|Чары густоволосия|Лапифорс"],
+    rope: ["#d8b98a", "float", ["🪢", "➰"], "whoosh", "Инкарцеро|Локомотор Мортис|Локомотор Виббли"],
+    blue: ["#5fa8ff", "pop", ["✦", ""], "sizzle", "Голубые искры"],
+    green: ["#5cff8a", "pop", ["✦", ""], "sizzle", "Зелёные искры"],
+    skull: ["#6fdc7f", "float", ["☠", "🐍"], "sizzle", "Морсмордре"],
+    warp: ["#b9d4ff", "float", ["🌀", "◌"], "whoosh", "Трансгрессия"],
+};
+
+function spellElement(name) {
+    return Object.entries(SPELL_ELEMENTS).find(([, e]) => e[4].split("|").includes(name));
+}
+
+// fills the drawing with the element of the spell; a weak cast only manages a little of it
+function elementFX(layer, element, grade, height) {
+    const [id, [color, move, bits, voice]] = element;
+    const stage = document.createElement("div");
+    stage.className = "hp_theme";
+    stage.style.setProperty("--el", color);
+    stage.style.setProperty("--h", `${height}px`);
+    const count = { great: 34, good: 22, weak: 7 }[grade];
+    for (let i = 0; i < count; i++) {
+        const el = document.createElement("i");
+        const bit = bits[i % bits.length];
+        el.className = `hp_el hp_move_${move} ${bit ? "hp_el_glyph" : `hp_el_dot hp_el_${id}`}`;
+        el.textContent = bit;
+        const size = 14 + Math.random() * (grade === "weak" ? 10 : 24);
+        el.style.left = `${Math.random() * 92}%`;
+        el.style.top = move === "rise" ? "88%" : move === "fall" || move === "drip" ? "-8%" : `${Math.random() * 85}%`;
+        el.style.fontSize = `${size}px`;
+        if (!bit) el.style.width = el.style.height = `${size}px`;
+        el.style.animationDelay = `${Math.random() * 1.2}s`;
+        el.style.animationDuration = `${1.4 + Math.random() * 1.4}s`;
+        el.style.setProperty("--sway", `${Math.random() * 70 - 35}px`);
+        stage.appendChild(el);
+    }
+    layer.appendChild(stage);
+    for (let i = 0; i < 5; i++) setTimeout(() => sound(voice), 250 + i * 260);
+}
+
 function castEffect(svg, name, score) {
     const box = svg.closest("#hp_quiz_box");
     if (!box) return;
     box.style.position = "relative";
     const grade = score >= 90 ? "great" : score >= 70 ? "good" : score >= 45 ? "weak" : "fail";
-    const [color, symbol] = SPELL_LOOK[name] || ["#ffd98a", "✦"];
+    const element = spellElement(name);
+    const [color, symbol] = SPELL_LOOK[name] || [element?.[1][0] ?? "#ffd98a", "✦"];
     const layer = document.createElement("div");
     layer.className = `hp_fx hp_fx_${grade}`;
     Object.assign(layer.style, {
@@ -1951,6 +2019,7 @@ function castEffect(svg, name, score) {
             s.setProperty("--sway", `${Math.random() * 40 - 20}px`);
         });
     }
+    if (element && grade !== "fail") elementFX(layer, element, grade, svg.getBoundingClientRect().height);
     box.appendChild(layer);
     svg.classList.add(`hp_cast_${grade}`);
     sound(FORCE_SPELLS[name] && score >= 45 ? "curse" : "cast", score);
