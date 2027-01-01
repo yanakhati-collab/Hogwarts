@@ -1655,7 +1655,7 @@ function forceSpell(name) {
         const modal = getModal();
         modal.innerHTML = `
             <div id="hp_dread_veil"></div>
-            <div class="hp_ashes" aria-hidden="true">${Array.from({ length: 36 }, () => `<i style="left:${Math.random() * 100}%;animation-delay:${-Math.random() * 6}s;animation-duration:${3 + Math.random() * 4}s"></i>`).join("")}</div>
+            <div class="hp_ashes" aria-hidden="true">${Array.from({ length: 18 }, () => `<i style="left:${Math.random() * 100}%;animation-delay:${-Math.random() * 6}s;animation-duration:${3 + Math.random() * 4}s"></i>`).join("")}</div>
             <div id="hp_quiz_box">
                 <div id="hp_quiz_title">${T(name)}!</div>
                 <div id="hp_quiz_question">${hint}</div>
@@ -1993,35 +1993,45 @@ function spellElement(name) {
 }
 
 // fills the drawing with the element of the spell; a weak cast only manages a little of it
-// left or right strip, never over the middle of the drawing
+// left or right strip inside the drawing (for the small sparks of spells without an element)
 const sideX = () => `${(Math.random() < 0.5 ? 0 : 79) + Math.random() * 13}%`;
 
-function elementFX(layer, element, grade, height, left, right) {
+// the element of the spell appears around the window, on the dimmed screen, never inside it
+function elementFX(box, element, grade) {
     const [id, [color, move, bits, voice]] = element;
+    const host = box.closest("#hp_quiz_modal") || box.parentElement;
+    host.querySelector(".hp_around")?.remove();
     const stage = document.createElement("div");
-    stage.className = "hp_theme";
+    stage.className = "hp_around";
+    host.appendChild(stage);
+    const area = stage.getBoundingClientRect();
+    const win = box.getBoundingClientRect();
     stage.style.setProperty("--el", color);
-    stage.style.left = `${-left}px`;
-    stage.style.right = `${-right}px`;
-    stage.style.setProperty("--h", `${height}px`);
-    const count = { great: 36, good: 24, weak: 8 }[grade];
+    stage.style.setProperty("--h", `${win.height * 0.7}px`);
+    const clamp = (v, max) => Math.max(0, Math.min(max, v));
+    const count = { great: 24, good: 16, weak: 6 }[grade];
     for (let i = 0; i < count; i++) {
         const el = document.createElement("i");
         const bit = bits[i % bits.length];
         el.className = `hp_el hp_move_${move} ${bit ? "hp_el_glyph" : `hp_el_dot hp_el_${id}`}`;
         if (bit) el.innerHTML = drawShape(bit);
-        const size = 14 + Math.random() * (grade === "weak" ? 10 : 24);
-        el.style.left = sideX();
-        el.style.top = move === "rise" ? "88%" : move === "fall" || move === "drip" ? "-8%" : `${Math.random() * 85}%`;
+        const size = 22 + Math.random() * 30;
+        // left and right in turn; on a narrow screen they hug the edges of the window
+        const gap = 8 + Math.random() * 150;
+        const x = Math.floor(i / bits.length) % 2 ? win.right + gap : win.left - gap - size;
+        const from = move === "rise" ? 0.75 : move === "fall" || move === "drip" ? 0 : 0.05;
+        const spread = move === "rise" || move === "fall" || move === "drip" ? 0.25 : 0.85;
+        el.style.left = `${clamp(x - area.left, area.width - size)}px`;
+        el.style.top = `${clamp(win.top - area.top + win.height * (from + Math.random() * spread), area.height - size)}px`;
         el.style.fontSize = `${size}px`;
         if (!bit) el.style.width = el.style.height = `${size}px`;
         el.style.animationDelay = `${Math.random() * 1.2}s`;
-        el.style.animationDuration = `${1.4 + Math.random() * 1.4}s`;
-        el.style.setProperty("--sway", `${Math.random() * 36 - 18}px`);
+        el.style.animationDuration = `${1.6 + Math.random() * 1.4}s`;
+        el.style.setProperty("--sway", `${Math.random() * 40 - 20}px`);
         stage.appendChild(el);
     }
-    layer.appendChild(stage);
-    for (let i = 0; i < 5; i++) setTimeout(() => sound(voice), 250 + i * 260);
+    setTimeout(() => stage.remove(), 4500);
+    for (let i = 0; i < 3; i++) setTimeout(() => sound(voice), 250 + i * 350);
 }
 
 function castEffect(svg, name, score) {
@@ -2076,11 +2086,9 @@ function castEffect(svg, name, score) {
             s.setProperty("--sway", `${Math.random() * 40 - 20}px`);
         });
     }
-    if (element && grade !== "fail") {
-        const a = svg.getBoundingClientRect(), b = box.getBoundingClientRect();
-        elementFX(layer, element, grade, a.height, a.left - b.left - box.clientLeft, Math.max(0, b.right - a.right - box.clientLeft));
-    }
-    box.appendChild(layer);
+    // a spell with an element plays around the window and leaves the inside as it is
+    if (element && grade !== "fail") elementFX(box, element, grade);
+    else box.appendChild(layer);
     svg.classList.add(`hp_cast_${grade}`);
     sound(FORCE_SPELLS[name] && score >= 45 ? "curse" : "cast", score);
 }
@@ -2089,7 +2097,7 @@ function castEffect(svg, name, score) {
 let lastTrail = 0;
 function wandTrail(e) {
     const svg = e.target.closest?.("#hp_quiz_box svg");
-    if (!svg || performance.now() - lastTrail < 28) return;
+    if (!svg || performance.now() - lastTrail < 60) return;
     lastTrail = performance.now();
     const box = svg.closest("#hp_quiz_box");
     const rect = box.getBoundingClientRect();

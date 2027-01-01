@@ -626,13 +626,14 @@ html.hp_theme_hufflepuff { --hpt-letter:"П"; }
 @media (prefers-reduced-motion: reduce) { .hp_ashes, .hp_doom { display: none !important; } #hp_quiz_modal #hp_quiz_title, #hp_quiz_modal.hp_omen #hp_quiz_box, .hp_liquid, .hp_liquid i { animation: none !important; } }
 
 /* Elements of the spells */
-.hp_theme { position: absolute; inset: 0; overflow: hidden; border-radius: 8px; }
-.hp_fx i.hp_el { line-height: 1; color: var(--el); text-shadow: 0 0 10px var(--el); animation-timing-function: ease-in-out; animation-fill-mode: forwards; }
-.hp_fx i.hp_el_dot { border-radius: 50%; background: radial-gradient(circle, #fff, var(--el) 45%, transparent 72%); }
-.hp_fx i.hp_el_bubble { border: 1px solid rgba(255, 255, 255, .85); background: radial-gradient(circle at 32% 28%, #fff 0 9%, transparent 16%), radial-gradient(circle, transparent 52%, rgba(160, 220, 255, .45) 70%, rgba(255, 170, 230, .6)); box-shadow: inset 0 0 6px rgba(190, 255, 240, .8); }
-.hp_fx i.hp_el_slime { border-radius: 45% 45% 55% 55% / 30% 30% 70% 70%; background: radial-gradient(circle at 35% 30%, #eaffb0, #8fd14f 35%, #3f7a1f); box-shadow: 0 0 8px #8fd14f; }
-.hp_fx i.hp_el_fire, .hp_fx i.hp_el_bluefire { border-radius: 50% 50% 50% 50% / 65% 65% 35% 35%; }
-.hp_fx i.hp_el_dark { background: radial-gradient(circle, rgba(20, 10, 40, .95), rgba(110, 90, 170, .55) 50%, transparent 72%); scale: 2.2; }
+.hp_around { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 6; }
+.hp_around i.hp_el { position: absolute; display: block; opacity: 0; will-change: transform, opacity; }
+.hp_around i.hp_el { line-height: 1; color: var(--el); text-shadow: 0 0 10px var(--el); animation-timing-function: ease-in-out; animation-fill-mode: forwards; }
+.hp_around i.hp_el_dot { border-radius: 50%; background: radial-gradient(circle, #fff, var(--el) 45%, transparent 72%); }
+.hp_around i.hp_el_bubble { border: 1px solid rgba(255, 255, 255, .85); background: radial-gradient(circle at 32% 28%, #fff 0 9%, transparent 16%), radial-gradient(circle, transparent 35%, rgba(130, 210, 255, .75) 62%, rgba(255, 160, 230, .95) 72%, transparent 74%); box-shadow: inset 0 0 6px rgba(190, 255, 240, .8); }
+.hp_around i.hp_el_slime { border-radius: 45% 45% 55% 55% / 30% 30% 70% 70%; background: radial-gradient(circle at 35% 30%, #eaffb0, #8fd14f 35%, #3f7a1f); box-shadow: 0 0 8px #8fd14f; }
+.hp_around i.hp_el_fire, .hp_around i.hp_el_bluefire { border-radius: 50% 50% 50% 50% / 65% 65% 35% 35%; }
+.hp_around i.hp_el_dark { background: radial-gradient(circle, rgba(20, 10, 40, .95), rgba(110, 90, 170, .55) 50%, transparent 72%); scale: 2.2; }
 .hp_move_rise { animation-name: hp_el_rise; }
 .hp_move_fall { animation-name: hp_el_fall; }
 .hp_move_drip { animation-name: hp_el_drip; }
@@ -643,14 +644,11 @@ html.hp_theme_hufflepuff { --hpt-letter:"П"; }
 @keyframes hp_el_drip { 0% { opacity: 0; transform: translate(0, 0) scaleY(.6); } 20% { opacity: 1; transform: translate(0, calc(var(--h) * .12)) scaleY(1.7); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(0, calc(var(--h) * .95)) scaleY(1); } }
 @keyframes hp_el_float { 0% { opacity: 0; transform: translate(0, 0) scale(.4); } 30%, 70% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--sway), -30px) scale(1.25) rotate(25deg); } }
 @keyframes hp_el_pop { 0% { opacity: 0; transform: scale(0); } 35% { opacity: 1; transform: scale(1.5); } 100% { opacity: 0; transform: translate(var(--sway), var(--sway)) scale(.8); } }
-@media (prefers-reduced-motion: reduce) { .hp_theme { display: none; } }
+@media (prefers-reduced-motion: reduce) { .hp_around { display: none; } }
 
 /* Drawn particles and side light */
-.hp_fx i.hp_el_glyph { width: 1em; height: 1em; text-shadow: none; filter: drop-shadow(0 0 5px var(--el)); }
+.hp_around i.hp_el_glyph { width: 1em; height: 1em; text-shadow: none; }
 .hp_el_glyph svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.hp_theme::before, .hp_theme::after { content: ""; position: absolute; top: 0; bottom: 0; width: 26%; opacity: 0; animation: hp_side 2.8s ease-in-out forwards; }
-.hp_theme::before { left: 0; background: linear-gradient(90deg, color-mix(in srgb, var(--el) 60%, transparent), transparent); }
-.hp_theme::after { right: 0; background: linear-gradient(270deg, color-mix(in srgb, var(--el) 60%, transparent), transparent); }
-@keyframes hp_side { 0%, 100% { opacity: 0; } 25%, 65% { opacity: 1; } }
 .hp_fx:not(.hp_fx_fail)::before { background: linear-gradient(90deg, var(--fx), transparent 28%, transparent 72%, var(--fx)); }
 .hp_fx:not(.hp_fx_fail) span { width: 1em; height: 1em; background: radial-gradient(circle, #fff 15%, var(--fx) 60%); clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); }
+#hp_trace.hp_cast_great, #hp_trace.hp_cast_good { animation: none; }
