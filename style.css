@@ -644,3 +644,13 @@ html.hp_theme_hufflepuff { --hpt-letter:"П"; }
 @keyframes hp_el_float { 0% { opacity: 0; transform: translate(0, 0) scale(.4); } 30%, 70% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--sway), -30px) scale(1.25) rotate(25deg); } }
 @keyframes hp_el_pop { 0% { opacity: 0; transform: scale(0); } 35% { opacity: 1; transform: scale(1.5); } 100% { opacity: 0; transform: translate(var(--sway), var(--sway)) scale(.8); } }
 @media (prefers-reduced-motion: reduce) { .hp_theme { display: none; } }
+
+/* Drawn particles and side light */
+.hp_fx i.hp_el_glyph { width: 1em; height: 1em; text-shadow: none; filter: drop-shadow(0 0 5px var(--el)); }
+.hp_el_glyph svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.hp_theme::before, .hp_theme::after { content: ""; position: absolute; top: 0; bottom: 0; width: 26%; opacity: 0; animation: hp_side 2.8s ease-in-out forwards; }
+.hp_theme::before { left: 0; background: linear-gradient(90deg, color-mix(in srgb, var(--el) 60%, transparent), transparent); }
+.hp_theme::after { right: 0; background: linear-gradient(270deg, color-mix(in srgb, var(--el) 60%, transparent), transparent); }
+@keyframes hp_side { 0%, 100% { opacity: 0; } 25%, 65% { opacity: 1; } }
+.hp_fx:not(.hp_fx_fail)::before { background: linear-gradient(90deg, var(--fx), transparent 28%, transparent 72%, var(--fx)); }
+.hp_fx:not(.hp_fx_fail) span { width: 1em; height: 1em; background: radial-gradient(circle, #fff 15%, var(--fx) 60%); clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); }

@@ -1899,40 +1899,93 @@ const SPELL_LOOK = {
     "Фиделиус": ["#d9c4ff", "ᛟ"],
 };
 
+// Hand-drawn particles (24x24). "f" parts are filled with the gradient, "l" parts are lines
+const SHAPES = {
+    flame: { f: "M12 1C14 7 20 9 19 16C18.5 21 15 23 12 23C8 23 5 20 5 16C5 12 8 11 8.5 7C10.5 9 11 11 11 12C13 9 13 5 12 1Z" },
+    drop: { f: "M12 2C15 8 19 12 19 16A7 7 0 0 1 5 16C5 12 9 8 12 2Z" },
+    snow: { l: "M12 2V22M3.5 7L20.5 17M3.5 17L20.5 7M9 3.5L12 6L15 3.5M9 20.5L12 18L15 20.5M3.5 10.5L6.5 9L6 5.8M20.5 13.5L17.5 15L18 18.2M3.5 13.5L6.5 15L6 18.2M20.5 10.5L17.5 9L18 5.8" },
+    slug: { f: "M2 20C5 20 7 17 9 13C11 9 16 8 18 11C20 14 18 19 22 20Z", l: "M15 10L14 4M18 11L21 6" },
+    flower: { f: "M12 11C7 8 8 2 12 2S17 8 12 11C15 6 22 8 22 12S15 16 13 12C18 15 16 22 12 22S7 16 11 13C8 18 2 16 2 12S9 8 12 11Z" },
+    leaf: { f: "M4 20C3 9 10 3 21 3C21 14 15 21 4 20Z", l: "M3 21L15 9" },
+    snake: { l: "M3 20C8 24 14 19 10 15S6 9 11 8S19 10 17 5M17 5L20 3M17 5L21 6" },
+    bird: { f: "M1 9C6 5 10 8 12 12C14 8 18 5 23 9C18 9 16 12 14 16L12 21L10 16C8 12 6 9 1 9Z" },
+    bat: { f: "M12 8L14 5V9C17 5 20 5 23 7C21 9 21 12 21 15C19 12 17 13 16 16C15 13 13 14 12 18C11 14 9 13 8 16C7 13 5 12 3 15C3 12 3 9 1 7C4 5 7 5 10 9V5Z" },
+    spider: { f: "M12 8A3 3 0 1 1 12 14A5 5 0 1 1 12 8Z", l: "M9 11L4 7L2 10M9 13L3 13L1 17M10 15L6 19L7 23M15 11L20 7L22 10M15 13L21 13L23 17M14 15L18 19L17 23" },
+    web: { l: "M12 2V22M2 12H22M5 5L19 19M19 5L5 19M12 7L16 8L17 12L16 16L12 17L8 16L7 12L8 8Z" },
+    feather: { f: "M20 2C10 3 5 10 6 18C14 18 21 11 20 2Z", l: "M3 22L16 7" },
+    star: { f: "M12 2L15 9L22 9.5L16.5 14L18.5 21L12 17L5.5 21L7.5 14L2 9.5L9 9Z" },
+    spark: { f: "M12 1C13 8 16 11 23 12C16 13 13 16 12 23C11 16 8 13 1 12C8 11 11 8 12 1Z" },
+    rock: { f: "M7 4L16 3L22 11L18 20L8 21L2 13Z" },
+    blast: { f: "M12 1L14 8L21 4L17 11L23 14L16 15L18 22L12 17L7 23L8 15L1 15L7 11L3 4L10 8Z" },
+    bolt: { f: "M14 1L4 14H11L9 23L20 9H13Z" },
+    hexagon: { f: "M12 2L21 7V17L12 22L3 17V7ZM12 6L6.5 9V15L12 18L17.5 15V9Z" },
+    shield: { f: "M12 2L21 5C21 13 18 19 12 23C6 19 3 13 3 5Z", l: "M12 6V18M7 10H17" },
+    key: { f: "M8 2A6 6 0 1 1 8 14A6 6 0 1 1 8 2ZM8 6A2 2 0 1 0 8 10A2 2 0 1 0 8 6Z", l: "M12 12L21 21M17 17L20 14M19.5 19.5L22 17" },
+    lock: { f: "M5 11H19V22H5ZM11 15V19H13V15Z", l: "M8 11V7A4 4 0 0 1 16 7V11" },
+    gear: { f: "M10 1H14L15 5L19 3L21 7L18 10L23 11V14L18 15L21 18L18 21L15 19L14 23H10L9 19L5 21L3 17L6 15L1 14V10L6 9L3 6L6 3L9 5ZM12 8A4 4 0 1 0 12 16A4 4 0 1 0 12 8Z" },
+    puzzle: { f: "M3 8H9C6 2 16 2 13 8H19V13C25 10 25 20 19 17V22H3Z" },
+    cross: { f: "M9 2H15V9H22V15H15V22H9V15H2V9H9Z" },
+    note: { f: "M14 17A4 3.5 0 1 1 12 14V2L21 5V9L14 7Z" },
+    notes: { f: "M8 6L22 2V17A3 3 0 1 1 20 14V8L10 11V20A3 3 0 1 1 8 17Z" },
+    ripple: { l: "M4 8Q8 12 4 16M10 5Q17 12 10 19M16 2Q26 12 16 22" },
+    dots: { f: "M4 10A2 2 0 1 1 4 14A2 2 0 1 1 4 10ZM12 10A2 2 0 1 1 12 14A2 2 0 1 1 12 10ZM20 10A2 2 0 1 1 20 14A2 2 0 1 1 20 10Z" },
+    balloon: { f: "M12 1C17 1 20 5 19 9C18 13 14 16 12 16S6 13 5 9C4 5 7 1 12 1ZM12 16L10 18H14Z", l: "M12 18Q9 20 12 21T12 23" },
+    question: { l: "M7 8C7 1 18 1 18 8C18 13 12 12 12 17M12 21V22" },
+    swirl: { l: "M12 12C12 10 15 10 15 13S10 17 8 13S10 5 15 6S22 14 18 19S7 23 3 17" },
+    eye: { f: "M1 12C6 3 18 3 23 12C18 21 6 21 1 12ZM12 8A4 4 0 1 0 12 16A4 4 0 1 0 12 8Z" },
+    lens: { l: "M10 3A7 7 0 1 1 10 17A7 7 0 1 1 10 3ZM15 15L22 22" },
+    steps: { f: "M7 2C10 2 11 6 10 10C9 13 5 13 4 10C3 6 4 2 7 2ZM5 14H9C10 18 5 18 5 14ZM17 8C20 8 21 12 20 16C19 19 15 19 14 16C13 12 14 8 17 8ZM15 20H19C20 24 15 24 15 20Z" },
+    blade: { f: "M2 22C6 10 14 3 23 1C18 10 12 18 2 22Z" },
+    slash: { l: "M4 20L20 4M9 22L22 9M2 15L15 2" },
+    up: { f: "M12 2L22 13H16V22H8V13H2Z" },
+    down: { f: "M12 22L22 11H16V2H8V11H2Z" },
+    knot: { l: "M2 18C8 18 16 4 12 4S8 18 22 18" },
+    loop: { l: "M12 4A6 5 0 1 1 11.9 4M12 14C12 18 8 18 8 22M13 14C13 18 18 19 18 22" },
+    skull: { f: "M12 2C18 2 21 6 21 11C21 14 19 16 17 17V21H7V17C5 16 3 14 3 11C3 6 6 2 12 2ZM8.5 9A2.5 2.5 0 1 0 8.5 14A2.5 2.5 0 1 0 8.5 9ZM15.5 9A2.5 2.5 0 1 0 15.5 14A2.5 2.5 0 1 0 15.5 9Z" },
+};
+let shapeId = 0;
+function drawShape(name) {
+    const { f, l } = SHAPES[name];
+    const id = `hp_g${shapeId++}`;
+    return `<svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="4" y1="2" x2="20" y2="22">
+        <stop offset="0" stop-color="#fff"/><stop offset=".45" style="stop-color:var(--el)"/><stop offset="1" style="stop-color:color-mix(in srgb, var(--el) 55%, #1b1030)"/></linearGradient></defs>
+        ${f ? `<path d="${f}" fill="url(#${id})" fill-rule="evenodd"/>` : ""}${l ? `<path d="${l}" fill="none" stroke="url(#${id})" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>` : ""}</svg>`;
+}
+
 // Every spell brings its own element: [colour, movement, particles ("" is drawn by CSS), sound, spells]
 const SPELL_ELEMENTS = {
     bubble: ["#a9e4ff", "rise", [""], "bubble", "Экскуро|Тергео|Скурдж|Чары пузыря|Чары головного пузыря|Эбублио"],
-    fire: ["#ff8a3d", "rise", ["🔥", ""], "crackle", "Инсендио|Инсендио Дуо|Инсендио Триа|Адское пламя|Лакарнум Инфламари|Заклятие пылающей руки|Чары горячего воздуха|Флагрейт|Губрайтов огонь"],
+    fire: ["#ff8a3d", "rise", ["flame"], "crackle", "Инсендио|Инсендио Дуо|Инсендио Триа|Адское пламя|Лакарнум Инфламари|Заклятие пылающей руки|Чары горячего воздуха|Флагрейт|Губрайтов огонь"],
     bluefire: ["#4fb4ff", "rise", [""], "crackle", "Синее пламя"],
-    water: ["#6cc4ff", "fall", ["💧"], "plop", "Агуаменти|Чары тушения|Чары осушения|Метеоложикс Реканто|Импервиус"],
-    ice: ["#d4f1ff", "fall", ["❄"], "chime", "Глациус|Замораживающие пламя чары|Иммобулюс|Петрификус Тоталус|Арресто Моментум|Импедимента|Зачарованные снежки|Дуро"],
-    slime: ["#8fd14f", "drip", ["", "", "🐌"], "squelch", "Ешь слизней|Мукус ад Наузеам|Гнойный сглаз|Фурункулус|Глиссео|Спонджифай"],
-    plant: ["#8ee06b", "pop", ["🌸", "🌿", "🌼", "🍃"], "chime", "Орхидеус|Гербивикус|Мелофорс|Мобилиарбус"],
-    snake: ["#6fdc7f", "float", ["🐍"], "sizzle", "Серпенсортиа|Випера Эванеско"],
-    bird: ["#ffe9a8", "rise", ["🐦", "🕊", "🪶"], "whoosh", "Авис|Оппуньо"],
-    bat: ["#b9a0e8", "float", ["🦇"], "squeak", "Летучемышиный сглаз"],
-    spider: ["#cfcfd8", "fall", ["🕷", "🕸"], "tick", "Арания Экзумай"],
-    feather: ["#e9f1ff", "rise", ["🪶"], "whoosh", "Вингардиум Левиоса|Чары левитации|Левикорпус|Либеракорпус|Асцендио|Аларте Аскендаре|Мобиликорпус|Локомотор|Пиертотум Локомотор|Десцендо"],
-    light: ["#fff3b0", "float", ["✦", "✧"], "chime", "Люмос|Люмос Максима|Люмос Солем|Экспекто Патронум"],
+    water: ["#6cc4ff", "fall", ["drop"], "plop", "Агуаменти|Чары тушения|Чары осушения|Метеоложикс Реканто|Импервиус"],
+    ice: ["#d4f1ff", "fall", ["snow"], "chime", "Глациус|Замораживающие пламя чары|Иммобулюс|Петрификус Тоталус|Арресто Моментум|Импедимента|Зачарованные снежки|Дуро"],
+    slime: ["#8fd14f", "drip", ["", "", "slug"], "squelch", "Ешь слизней|Мукус ад Наузеам|Гнойный сглаз|Фурункулус|Глиссео|Спонджифай"],
+    plant: ["#8ee06b", "pop", ["flower", "leaf", "flower", "leaf"], "chime", "Орхидеус|Гербивикус|Мелофорс|Мобилиарбус"],
+    snake: ["#6fdc7f", "float", ["snake"], "sizzle", "Серпенсортиа|Випера Эванеско"],
+    bird: ["#ffe9a8", "rise", ["bird", "bird", "feather"], "whoosh", "Авис|Оппуньо"],
+    bat: ["#b9a0e8", "float", ["bat"], "squeak", "Летучемышиный сглаз"],
+    spider: ["#cfcfd8", "fall", ["spider", "web"], "tick", "Арания Экзумай"],
+    feather: ["#e9f1ff", "rise", ["feather"], "whoosh", "Акцио|Вингардиум Левиоса|Чары левитации|Левикорпус|Либеракорпус|Асцендио|Аларте Аскендаре|Мобиликорпус|Локомотор|Пиертотум Локомотор|Десцендо"],
+    light: ["#fff3b0", "float", ["star", "spark"], "chime", "Люмос|Люмос Максима|Люмос Солем|Экспекто Патронум"],
     dark: ["#7d68b8", "float", [""], "whoosh", "Нокс|Обскуро|Дезиллюминационные чары|Чары невидимости|Чары недосягаемости|Эванеско|Делетриус|Фумос|Фиделиус"],
-    blast: ["#ffab4a", "pop", ["💥", "🪨", ""], "boom", "Бомбарда|Бомбарда Максима|Редукто|Конфринго|Экспульсо|Депримо|Дефодио"],
-    bolt: ["#ff6a6a", "pop", ["⚡", "✦"], "sizzle", "Ступефай|Экспеллиармус|Флиппендо|Депульсо|Релашио|Вермиллиус|Перикулум"],
-    shield: ["#8fb8ff", "pop", ["⬡", "🛡"], "chime", "Протего|Протего Горрибилис|Протего Максима|Протего Тоталум|Сальвио Гексиа|Партис Темпорус|Отталкивающие чары|Фините Инкантатем|Запретная черта"],
-    lock: ["#ffd76a", "float", ["🗝", "🔒", "✧"], "tick", "Алохомора|Абэрто|Коллопортус|Колловария|Диссендиум|Портус|Чары вечного приклеивания|Пакуйся"],
-    mend: ["#ffe3a3", "float", ["⚙", "✧", "🧩"], "chime", "Репаро|Окулус Репаро|Репарифарж|Чары замены|Гемино|Инаниматус Конжурус|Вера Верто"],
-    heal: ["#a8ffd0", "rise", ["✚", "✧", "🩹"], "chime", "Эпискеи|Вулнера Санентур|Анапнео|Ферула|Бракиум Эмендо"],
-    music: ["#c9a6ff", "rise", ["♪", "♫", "🎵"], "chime", "Кантис|Таранталлегра|Сонорус"],
-    hush: ["#b8c4d6", "float", ["🤫", "…"], "whoosh", "Квиетус|Силенцио|Муффлиато|Лэнглок|Мимбл Вимбл"],
-    laugh: ["#ff9ad5", "pop", ["😂", "✺", "🎈"], "squeak", "Риктусемпра|Титилландо|Веселящие чары|Риддикулус|Чары щекотки языка|Чары ватных ног|Подножка"],
-    mind: ["#d7b8ff", "float", ["?", "🌀", "👁"], "whoosh", "Обливиэйт|Легилименс|Конфундус|Конъюнктивитус|Табу"],
-    reveal: ["#ffe6a0", "float", ["🔍", "👣", "✧"], "chime", "Ревелио|Гоменум Ревелио|Спешиалис Ревелио|Апарекиум|Аппаре Вестигиум|Укажи мне|Приор Инкантато|Приори Инкантатем"],
-    cut: ["#ff7b8a", "pop", ["✂", "╱", "╲"], "whoosh", "Диффиндо|Сектумсемпра"],
-    size: ["#ffc9f0", "pop", ["⬆", "⬇", "✧"], "plop", "Энгоргио|Редуцио|Диминуэндо|Энгоргио Скуллус|Эректо|Гоморфус|Антеокулатия|Денсаугео|Чары густоволосия|Лапифорс"],
-    rope: ["#d8b98a", "float", ["🪢", "➰"], "whoosh", "Инкарцеро|Локомотор Мортис|Локомотор Виббли"],
-    blue: ["#5fa8ff", "pop", ["✦", ""], "sizzle", "Голубые искры"],
-    green: ["#5cff8a", "pop", ["✦", ""], "sizzle", "Зелёные искры"],
-    skull: ["#6fdc7f", "float", ["☠", "🐍"], "sizzle", "Морсмордре"],
-    warp: ["#b9d4ff", "float", ["🌀", "◌"], "whoosh", "Трансгрессия"],
+    blast: ["#ffab4a", "pop", ["blast", "rock", ""], "boom", "Бомбарда|Бомбарда Максима|Редукто|Конфринго|Экспульсо|Депримо|Дефодио"],
+    bolt: ["#ff6a6a", "pop", ["bolt", "star"], "sizzle", "Ступефай|Экспеллиармус|Флиппендо|Депульсо|Релашио|Вермиллиус|Перикулум"],
+    shield: ["#8fb8ff", "pop", ["hexagon", "shield"], "chime", "Протего|Протего Горрибилис|Протего Максима|Протего Тоталум|Сальвио Гексиа|Партис Темпорус|Отталкивающие чары|Фините Инкантатем|Запретная черта"],
+    lock: ["#ffd76a", "float", ["key", "lock", "spark"], "tick", "Цистем Апарио|Алохомора|Абэрто|Коллопортус|Колловария|Диссендиум|Портус|Чары вечного приклеивания|Пакуйся"],
+    mend: ["#ffe3a3", "float", ["gear", "spark", "puzzle"], "chime", "Репаро|Окулус Репаро|Репарифарж|Чары замены|Гемино|Инаниматус Конжурус|Вера Верто"],
+    heal: ["#a8ffd0", "rise", ["cross", "spark", "leaf"], "chime", "Эпискеи|Вулнера Санентур|Анапнео|Ферула|Бракиум Эмендо"],
+    music: ["#c9a6ff", "rise", ["note", "notes"], "chime", "Кантис|Таранталлегра|Сонорус"],
+    hush: ["#b8c4d6", "float", ["ripple", "dots"], "whoosh", "Квиетус|Силенцио|Муффлиато|Лэнглок|Мимбл Вимбл"],
+    laugh: ["#ff9ad5", "pop", ["balloon", "spark", "star"], "squeak", "Риктусемпра|Титилландо|Веселящие чары|Риддикулус|Чары щекотки языка|Чары ватных ног|Подножка"],
+    mind: ["#d7b8ff", "float", ["question", "swirl", "eye"], "whoosh", "Обливиэйт|Легилименс|Конфундус|Конъюнктивитус|Табу"],
+    reveal: ["#ffe6a0", "float", ["lens", "steps", "spark"], "chime", "Ревелио|Гоменум Ревелио|Спешиалис Ревелио|Апарекиум|Аппаре Вестигиум|Укажи мне|Приор Инкантато|Приори Инкантатем"],
+    cut: ["#ff7b8a", "pop", ["blade", "slash"], "whoosh", "Диффиндо|Сектумсемпра"],
+    size: ["#ffc9f0", "pop", ["up", "down", "spark"], "plop", "Энгоргио|Редуцио|Диминуэндо|Энгоргио Скуллус|Эректо|Гоморфус|Антеокулатия|Денсаугео|Чары густоволосия|Лапифорс"],
+    rope: ["#d8b98a", "float", ["knot", "loop"], "whoosh", "Орбис|Инкарцеро|Локомотор Мортис|Локомотор Виббли"],
+    blue: ["#5fa8ff", "pop", ["star", ""], "sizzle", "Голубые искры"],
+    green: ["#5cff8a", "pop", ["star", ""], "sizzle", "Зелёные искры"],
+    skull: ["#6fdc7f", "float", ["skull", "snake"], "sizzle", "Морсмордре"],
+    warp: ["#b9d4ff", "float", ["swirl", "ripple"], "whoosh", "Трансгрессия"],
 };
 
 function spellElement(name) {
@@ -1940,26 +1993,31 @@ function spellElement(name) {
 }
 
 // fills the drawing with the element of the spell; a weak cast only manages a little of it
-function elementFX(layer, element, grade, height) {
+// left or right strip, never over the middle of the drawing
+const sideX = () => `${(Math.random() < 0.5 ? 0 : 79) + Math.random() * 13}%`;
+
+function elementFX(layer, element, grade, height, left, right) {
     const [id, [color, move, bits, voice]] = element;
     const stage = document.createElement("div");
     stage.className = "hp_theme";
     stage.style.setProperty("--el", color);
+    stage.style.left = `${-left}px`;
+    stage.style.right = `${-right}px`;
     stage.style.setProperty("--h", `${height}px`);
-    const count = { great: 34, good: 22, weak: 7 }[grade];
+    const count = { great: 36, good: 24, weak: 8 }[grade];
     for (let i = 0; i < count; i++) {
         const el = document.createElement("i");
         const bit = bits[i % bits.length];
         el.className = `hp_el hp_move_${move} ${bit ? "hp_el_glyph" : `hp_el_dot hp_el_${id}`}`;
-        el.textContent = bit;
+        if (bit) el.innerHTML = drawShape(bit);
         const size = 14 + Math.random() * (grade === "weak" ? 10 : 24);
-        el.style.left = `${Math.random() * 92}%`;
+        el.style.left = sideX();
         el.style.top = move === "rise" ? "88%" : move === "fall" || move === "drip" ? "-8%" : `${Math.random() * 85}%`;
         el.style.fontSize = `${size}px`;
         if (!bit) el.style.width = el.style.height = `${size}px`;
         el.style.animationDelay = `${Math.random() * 1.2}s`;
         el.style.animationDuration = `${1.4 + Math.random() * 1.4}s`;
-        el.style.setProperty("--sway", `${Math.random() * 70 - 35}px`);
+        el.style.setProperty("--sway", `${Math.random() * 36 - 18}px`);
         stage.appendChild(el);
     }
     layer.appendChild(stage);
@@ -1972,7 +2030,7 @@ function castEffect(svg, name, score) {
     box.style.position = "relative";
     const grade = score >= 90 ? "great" : score >= 70 ? "good" : score >= 45 ? "weak" : "fail";
     const element = spellElement(name);
-    const [color, symbol] = SPELL_LOOK[name] || [element?.[1][0] ?? "#ffd98a", "✦"];
+    const color = SPELL_LOOK[name]?.[0] ?? element?.[1][0] ?? "#ffd98a";
     const layer = document.createElement("div");
     layer.className = `hp_fx hp_fx_${grade}`;
     Object.assign(layer.style, {
@@ -1983,12 +2041,11 @@ function castEffect(svg, name, score) {
     });
     layer.style.setProperty("--fx", color);
 
-    const count = { great: 34, good: 20, weak: 7, fail: 12 }[grade];
+    const count = element && grade !== "fail" ? 0 : { great: 34, good: 20, weak: 7, fail: 12 }[grade];
     for (let i = 0; i < count; i++) {
         const bit = document.createElement("span");
         const angle = (i / count) * 2 * Math.PI + Math.random();
         const far = (grade === "weak" ? 45 : 90) + Math.random() * (grade === "great" ? 90 : 40);
-        bit.textContent = grade === "fail" ? "" : symbol;
         bit.style.setProperty("--x", `${Math.cos(angle) * (grade === "fail" ? far / 2 : far)}px`);
         bit.style.setProperty("--y", `${grade === "fail" ? -40 - Math.random() * 110 : Math.sin(angle) * far}px`);
         bit.style.animationDelay = `${Math.random() * (grade === "fail" ? 0.7 : 0.35)}s`;
@@ -2005,21 +2062,24 @@ function castEffect(svg, name, score) {
             }
         };
         const great = grade === "great";
-        extra("hp_fxring", great ? 3 : 1, (s, i) => { s.animationDelay = `${i * 0.22}s`; });
+        extra("hp_fxring", element ? 0 : great ? 3 : 1, (s, i) => { s.animationDelay = `${i * 0.22}s`; });
         extra("hp_twinkle", great ? 28 : 14, (s) => {
-            s.left = `${Math.random() * 100}%`;
+            s.left = sideX();
             s.top = `${Math.random() * 100}%`;
             s.width = s.height = `${6 + Math.random() * 12}px`;
             s.animationDelay = `${Math.random() * 1.4}s`;
         });
         extra("hp_glitter", great ? 40 : 18, (s) => {
-            s.left = `${Math.random() * 100}%`;
+            s.left = sideX();
             s.animationDelay = `${0.2 + Math.random() * 1.1}s`;
             s.animationDuration = `${1.4 + Math.random() * 1.2}s`;
             s.setProperty("--sway", `${Math.random() * 40 - 20}px`);
         });
     }
-    if (element && grade !== "fail") elementFX(layer, element, grade, svg.getBoundingClientRect().height);
+    if (element && grade !== "fail") {
+        const a = svg.getBoundingClientRect(), b = box.getBoundingClientRect();
+        elementFX(layer, element, grade, a.height, a.left - b.left - box.clientLeft, Math.max(0, b.right - a.right - box.clientLeft));
+    }
     box.appendChild(layer);
     svg.classList.add(`hp_cast_${grade}`);
     sound(FORCE_SPELLS[name] && score >= 45 ? "curse" : "cast", score);
