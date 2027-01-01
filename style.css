@@ -625,30 +625,13 @@ html.hp_theme_hufflepuff { --hpt-letter:"П"; }
 @keyframes hp_doom { 0% { opacity: 0; } 12% { opacity: .85; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .hp_ashes, .hp_doom { display: none !important; } #hp_quiz_modal #hp_quiz_title, #hp_quiz_modal.hp_omen #hp_quiz_box, .hp_liquid, .hp_liquid i { animation: none !important; } }
 
-/* Elements of the spells */
+/* Glow of the spell around the window */
 .hp_around { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 6; }
-.hp_around i.hp_el { position: absolute; display: block; opacity: 0; will-change: transform, opacity; }
-.hp_around i.hp_el { line-height: 1; color: var(--el); text-shadow: 0 0 10px var(--el); animation-timing-function: ease-in-out; animation-fill-mode: forwards; }
-.hp_around i.hp_el_dot { border-radius: 50%; background: radial-gradient(circle, #fff, var(--el) 45%, transparent 72%); }
-.hp_around i.hp_el_bubble { border: 1px solid rgba(255, 255, 255, .85); background: radial-gradient(circle at 32% 28%, #fff 0 9%, transparent 16%), radial-gradient(circle, transparent 35%, rgba(130, 210, 255, .75) 62%, rgba(255, 160, 230, .95) 72%, transparent 74%); box-shadow: inset 0 0 6px rgba(190, 255, 240, .8); }
-.hp_around i.hp_el_slime { border-radius: 45% 45% 55% 55% / 30% 30% 70% 70%; background: radial-gradient(circle at 35% 30%, #eaffb0, #8fd14f 35%, #3f7a1f); box-shadow: 0 0 8px #8fd14f; }
-.hp_around i.hp_el_fire, .hp_around i.hp_el_bluefire { border-radius: 50% 50% 50% 50% / 65% 65% 35% 35%; }
-.hp_around i.hp_el_dark { background: radial-gradient(circle, rgba(20, 10, 40, .95), rgba(110, 90, 170, .55) 50%, transparent 72%); scale: 2.2; }
-.hp_move_rise { animation-name: hp_el_rise; }
-.hp_move_fall { animation-name: hp_el_fall; }
-.hp_move_drip { animation-name: hp_el_drip; }
-.hp_move_float { animation-name: hp_el_float; }
-.hp_move_pop { animation-name: hp_el_pop; }
-@keyframes hp_el_rise { 0% { opacity: 0; transform: translate(0, 0) scale(.4); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--sway), calc(var(--h) * -.9)) scale(1.15); } }
-@keyframes hp_el_fall { 0% { opacity: 0; transform: translate(0, 0) rotate(0); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--sway), var(--h)) rotate(200deg); } }
-@keyframes hp_el_drip { 0% { opacity: 0; transform: translate(0, 0) scaleY(.6); } 20% { opacity: 1; transform: translate(0, calc(var(--h) * .12)) scaleY(1.7); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(0, calc(var(--h) * .95)) scaleY(1); } }
-@keyframes hp_el_float { 0% { opacity: 0; transform: translate(0, 0) scale(.4); } 30%, 70% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--sway), -30px) scale(1.25) rotate(25deg); } }
-@keyframes hp_el_pop { 0% { opacity: 0; transform: scale(0); } 35% { opacity: 1; transform: scale(1.5); } 100% { opacity: 0; transform: translate(var(--sway), var(--sway)) scale(.8); } }
-@media (prefers-reduced-motion: reduce) { .hp_around { display: none; } }
-
-/* Drawn particles and side light */
-.hp_around i.hp_el_glyph { width: 1em; height: 1em; text-shadow: none; }
-.hp_el_glyph svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.hp_aura { position: absolute; box-sizing: border-box; opacity: 0; box-shadow: 0 0 22px 6px var(--el), 0 0 70px 26px var(--el), 0 0 150px 55px color-mix(in srgb, var(--el) 55%, transparent); animation: hp_aura 3.4s ease-out forwards; }
+.hp_aura_fire, .hp_aura_bluefire, .hp_aura_bolt { animation-name: hp_aura_flicker; }
+@keyframes hp_aura { 0% { opacity: 0; } 12% { opacity: var(--power); } 40% { opacity: calc(var(--power) * .65); } 65% { opacity: var(--power); } 100% { opacity: 0; } }
+@keyframes hp_aura_flicker { 0% { opacity: 0; } 8% { opacity: var(--power); } 16% { opacity: calc(var(--power) * .5); } 26% { opacity: var(--power); } 40% { opacity: calc(var(--power) * .6); } 55% { opacity: var(--power); } 68% { opacity: calc(var(--power) * .55); } 78% { opacity: calc(var(--power) * .85); } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .hp_aura { animation-name: hp_aura; } }
 .hp_fx:not(.hp_fx_fail)::before { background: linear-gradient(90deg, var(--fx), transparent 28%, transparent 72%, var(--fx)); }
 .hp_fx:not(.hp_fx_fail) span { width: 1em; height: 1em; background: radial-gradient(circle, #fff 15%, var(--fx) 60%); clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); }
 #hp_trace.hp_cast_great, #hp_trace.hp_cast_good { animation: none; }
