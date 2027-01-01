@@ -519,7 +519,7 @@ html.hp_theme_hufflepuff { --hpt-letter:"П"; }
     transition: opacity .08s linear, background .2s ease;
     background: radial-gradient(circle at 50% 46%, transparent 0%, rgba(0, 0, 0, 0.88) 72%);
 }
-#hp_quiz_modal.hp_dread #hp_dread_veil { opacity: calc(var(--intensity, 0) * 0.92); }
+#hp_quiz_modal.hp_dread #hp_dread_veil { opacity: calc(0.4 + var(--intensity, 0) * 0.58); }
 #hp_quiz_modal.hp_dread[data-kind="charge"] #hp_dread_veil { background: radial-gradient(circle at 50% 46%, rgba(30, 90, 40, 0.1) 0%, rgba(2, 18, 4, 0.92) 72%); }
 #hp_quiz_modal.hp_dread[data-kind="tap"] #hp_dread_veil { background: radial-gradient(circle at 50% 46%, rgba(100, 10, 16, 0.12) 0%, rgba(26, 2, 2, 0.88) 72%); }
 #hp_quiz_modal.hp_dread[data-kind="follow"] #hp_dread_veil { background: radial-gradient(circle at 50% 46%, rgba(60, 25, 95, 0.12) 0%, rgba(14, 4, 26, 0.88) 72%); }
@@ -589,13 +589,38 @@ html.hp_theme_hufflepuff { --hpt-letter:"П"; }
 
 /* Extra magic: rings, twinkles, falling glitter, wand trail */
 .hp_fx i { position: absolute; display: block; opacity: 0; }
-.hp_ring { left: 50%; top: 50%; width: 60px; height: 60px; margin: -30px; border: 3px solid var(--fx); border-radius: 50%; box-shadow: 0 0 14px var(--fx), inset 0 0 14px var(--fx); animation: hp_ring 1.1s ease-out forwards; }
+.hp_fxring { left: 50%; top: 50%; width: 60px; height: 60px; margin: -30px; border: 3px solid var(--fx); border-radius: 50%; box-shadow: 0 0 14px var(--fx), inset 0 0 14px var(--fx); animation: hp_fxring 1.1s ease-out forwards; }
 .hp_twinkle, .hp_trail { clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); background: radial-gradient(circle, #fff 20%, var(--fx, #ffd98a) 60%); }
 .hp_twinkle { animation: hp_twinkle .9s ease-in-out 2; }
 .hp_glitter { top: 0; width: 4px; height: 7px; background: linear-gradient(135deg, #fff, var(--fx)); animation: hp_glitter 2s linear forwards; }
 .hp_trail { position: absolute; pointer-events: none; z-index: 7; margin: -6px 0 0 -6px; animation: hp_trail .7s ease-out forwards; }
-@keyframes hp_ring { 0% { opacity: 1; transform: scale(.2); } 100% { opacity: 0; transform: scale(4.2); } }
+@keyframes hp_fxring { 0% { opacity: 1; transform: scale(.2); } 100% { opacity: 0; transform: scale(4.2); } }
 @keyframes hp_twinkle { 0%, 100% { opacity: 0; transform: scale(.2) rotate(0); } 50% { opacity: 1; transform: scale(1.2) rotate(90deg); } }
 @keyframes hp_glitter { 0% { opacity: 0; transform: translate(0, 0) rotate(0); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--sway), 240px) rotate(540deg); } }
 @keyframes hp_trail { 0% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: translateY(16px) scale(.2) rotate(120deg); } }
-@media (prefers-reduced-motion: reduce) { .hp_ring, .hp_twinkle, .hp_glitter, .hp_trail { display: none !important; } }
+@media (prefers-reduced-motion: reduce) { .hp_fxring, .hp_twinkle, .hp_glitter, .hp_trail { display: none !important; } }
+
+/* Brew bubbling inside the catching cauldron */
+.hp_liquid { position: absolute; left: 17%; top: 12%; width: 66%; height: 12%; border-radius: 50%; background: radial-gradient(ellipse, #a8f08a, #2f7d45 65%, #123a22); box-shadow: 0 0 12px #6fdc7f; animation: hp_simmer .9s ease-in-out infinite alternate; }
+.hp_liquid i { position: absolute; bottom: 30%; border-radius: 50%; border: 1px solid #d8ffc4; background: rgba(150, 240, 130, .55); opacity: 0; animation: hp_bubble 1.2s ease-in infinite; }
+.hp_field.hp_murky .hp_liquid { background: radial-gradient(ellipse, #ff9a6a, #8a2a1c 65%, #38100a); box-shadow: 0 0 14px #ff5a3a; }
+.hp_field.hp_murky .hp_liquid i { border-color: #ffd0b8; background: rgba(255, 120, 80, .55); }
+@keyframes hp_simmer { from { filter: brightness(.9); } to { filter: brightness(1.25); } }
+@keyframes hp_bubble { 0% { opacity: 0; transform: translateY(0) scale(.3); } 25% { opacity: 1; } 85% { opacity: .8; transform: translateY(-20px) scale(1); } 100% { opacity: 0; transform: translateY(-25px) scale(1.5); } }
+
+/* Unforgivable curses: ash, flicker, trembling, final flash */
+#hp_quiz_modal { --curse: #6fdc7f; }
+#hp_quiz_modal[data-kind="tap"] { --curse: #e0455a; }
+#hp_quiz_modal[data-kind="follow"] { --curse: #b394f0; }
+.hp_ashes { display: none; position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; }
+.hp_dread .hp_ashes { display: block; opacity: calc(0.35 + var(--intensity, 0) * 0.65); }
+.hp_ashes i { position: absolute; bottom: -12px; width: 5px; height: 12px; border-radius: 50%; background: var(--curse); box-shadow: 0 0 10px 2px var(--curse); opacity: 0; animation: hp_ash 5s linear infinite; }
+@keyframes hp_ash { 0% { opacity: 0; transform: translate(0, 0); } 20% { opacity: .8; } 50% { transform: translate(25px, -50vh) rotate(40deg); } 100% { opacity: 0; transform: translate(-20px, -105vh) rotate(-30deg); } }
+#hp_quiz_modal.hp_dread:not(.hp_spent):not(.hp_peak) #hp_quiz_title { color: var(--curse); text-shadow: 0 0 calc(6px + var(--intensity, 0) * 22px) var(--curse); animation: hp_tremble .11s linear infinite; }
+@keyframes hp_tremble { 25% { transform: translate(calc(var(--intensity, 0) * -4px), 1px); } 75% { transform: translate(calc(var(--intensity, 0) * 4px), -1px); } }
+#hp_quiz_modal.hp_omen #hp_quiz_box { animation: hp_omen .6s ease-out; }
+@keyframes hp_omen { 0%, 30% { box-shadow: 0 0 70px 22px var(--curse); } 15% { box-shadow: 0 0 10px 2px var(--curse); } }
+.hp_dread.hp_peak .hp_ashes i { animation-play-state: paused; }
+.hp_doom { position: fixed; inset: 0; z-index: 8; pointer-events: none; background: radial-gradient(circle, #fff 0%, var(--curse) 35%, transparent 80%); animation: hp_doom .9s ease-out forwards; }
+@keyframes hp_doom { 0% { opacity: 0; } 12% { opacity: .85; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .hp_ashes, .hp_doom { display: none !important; } #hp_quiz_modal #hp_quiz_title, #hp_quiz_modal.hp_omen #hp_quiz_box, .hp_liquid, .hp_liquid i { animation: none !important; } }

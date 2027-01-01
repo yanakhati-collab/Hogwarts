@@ -1655,6 +1655,7 @@ function forceSpell(name) {
         const modal = getModal();
         modal.innerHTML = `
             <div id="hp_dread_veil"></div>
+            <div class="hp_ashes" aria-hidden="true">${Array.from({ length: 36 }, () => `<i style="left:${Math.random() * 100}%;animation-delay:${-Math.random() * 6}s;animation-duration:${3 + Math.random() * 4}s"></i>`).join("")}</div>
             <div id="hp_quiz_box">
                 <div id="hp_quiz_title">${T(name)}!</div>
                 <div id="hp_quiz_question">${hint}</div>
@@ -1667,6 +1668,8 @@ function forceSpell(name) {
             </div>`;
         // the dread effect sits on the modal itself (full-size, fixed), never on the
         // auto-sized content card — putting it on the card stretched it to full height
+        modal.classList.remove("hp_spent", "hp_omen", "hp_peak");
+        modal.style.setProperty("--intensity", "0");
         modal.classList.add("hp_dread");
         modal.dataset.kind = kind;
         const svg = modal.querySelector("#hp_trace");
@@ -1684,6 +1687,15 @@ function forceSpell(name) {
         let taps = 0;
         let peakStart = null;
         let peakEnd = null;
+        let nextOmen = 900;
+        // distant thunder, a whisper and a flicker of light, more often as the dark thickens
+        const omen = (level) => {
+            hiss(audio(), { length: 1.1, volume: 0.08 + 0.14 * level, filter: "lowpass", freq: 320, to: 50 });
+            hiss(audio(), { at: 0.25, length: 0.7, volume: 0.03 + 0.04 * level, freq: 2600, to: 1100 });
+            modal.classList.remove("hp_omen");
+            void modal.offsetWidth; // restart the flicker
+            modal.classList.add("hp_omen");
+        };
         const center = { x: 150, y: 150 };
         const point = (e) => new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
         const onOrb = () => !!pointer && Math.hypot(pointer.x - center.x, pointer.y - center.y) <= 48;
@@ -1698,6 +1710,15 @@ function forceSpell(name) {
             };
         });
 
+        const strike = () => {
+            modal.classList.remove("hp_omen", "hp_peak");
+            modal.classList.add("hp_spent");
+            if (score < 45) return;
+            const flash = document.createElement("div");
+            flash.className = "hp_doom";
+            modal.appendChild(flash);
+            setTimeout(() => flash.remove(), 900);
+        };
         const finish = () => {
             if (score !== null || !svg.isConnected) return;
             clearTimeout(timer);
@@ -1708,6 +1729,7 @@ function forceSpell(name) {
             svg.classList.remove("hp_active");
             modal.querySelector("#hp_quiz_reveal").textContent = `${score}%, ${spellGrade(score)}`;
             modal.querySelector("#hp_spell_done").textContent = L("Дальше", "Next");
+            strike();
             castEffect(svg, name, score);
         };
         const finishCharge = (elapsed) => {
@@ -1734,12 +1756,20 @@ function forceSpell(name) {
             svg.classList.remove("hp_active");
             modal.querySelector("#hp_quiz_reveal").textContent = `${label} ${score}%, ${spellGrade(score)}`;
             modal.querySelector("#hp_spell_done").textContent = L("Дальше", "Next");
+            strike();
             castEffect(svg, name, score);
         };
         const tick = (now) => {
             if (score !== null) return;
             const elapsedForDread = now - started;
             modal.style.setProperty("--intensity", String(Math.min(1, elapsedForDread / (seconds * 1000))));
+            const level = Math.min(1, elapsedForDread / (seconds * 1000));
+            const frozen = kind === "charge" && elapsedForDread >= peakStart && elapsedForDread <= peakEnd;
+            if (!frozen && elapsedForDread >= nextOmen) {
+                if (audio()) omen(level);
+                else { modal.classList.remove("hp_omen"); void modal.offsetWidth; modal.classList.add("hp_omen"); }
+                nextOmen = elapsedForDread + 1900 - 800 * level;
+            }
             if (kind === "charge") {
                 modal.classList.toggle("hp_peak", elapsedForDread >= peakStart && elapsedForDread <= peakEnd);
             }
@@ -1907,7 +1937,7 @@ function castEffect(svg, name, score) {
             }
         };
         const great = grade === "great";
-        extra("hp_ring", great ? 3 : 1, (s, i) => { s.animationDelay = `${i * 0.22}s`; });
+        extra("hp_fxring", great ? 3 : 1, (s, i) => { s.animationDelay = `${i * 0.22}s`; });
         extra("hp_twinkle", great ? 28 : 14, (s) => {
             s.left = `${Math.random() * 100}%`;
             s.top = `${Math.random() * 100}%`;
@@ -2632,6 +2662,17 @@ function potionGame([name, , need]) {
         stage.innerHTML = `<div class="hp_recipe"></div><div class="hp_field"><div class="hp_cauldron hp_img_pot"></div><div class="hp_cauldron hp_front_pot hp_img_pot"></div></div>`;
         const field = stage.querySelector(".hp_field");
         const pots = stage.querySelectorAll(".hp_cauldron"); // back and front, items fall between them
+        const liquid = document.createElement("div");
+        liquid.className = "hp_liquid";
+        for (let i = 0; i < 14; i++) {
+            const b = document.createElement("i");
+            b.style.left = `${8 + Math.random() * 80}%`;
+            b.style.width = b.style.height = `${4 + Math.random() * 8}px`;
+            b.style.animationDuration = `${0.7 + Math.random()}s`;
+            b.style.animationDelay = `${-Math.random() * 1.7}s`;
+            liquid.appendChild(b);
+        }
+        pots[0].appendChild(liquid); // behind the front wall, under the falling items
         const list = () => {
             stage.querySelector(".hp_recipe").textContent = Object.entries(need).map(([k, n]) => `${INGREDIENTS[k]} ${T(k)} ${got[k]}/${n}`).join("   ");
         };
