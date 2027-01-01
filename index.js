@@ -1897,9 +1897,51 @@ function castEffect(svg, name, score) {
         bit.style.fontSize = `${14 + Math.random() * (grade === "great" ? 20 : 10)}px`;
         layer.appendChild(bit);
     }
+    if (grade === "great" || grade === "good") {
+        const extra = (cls, n, setup) => {
+            for (let i = 0; i < n; i++) {
+                const el = document.createElement("i");
+                el.className = cls;
+                setup(el.style, i);
+                layer.appendChild(el);
+            }
+        };
+        const great = grade === "great";
+        extra("hp_ring", great ? 3 : 1, (s, i) => { s.animationDelay = `${i * 0.22}s`; });
+        extra("hp_twinkle", great ? 28 : 14, (s) => {
+            s.left = `${Math.random() * 100}%`;
+            s.top = `${Math.random() * 100}%`;
+            s.width = s.height = `${6 + Math.random() * 12}px`;
+            s.animationDelay = `${Math.random() * 1.4}s`;
+        });
+        extra("hp_glitter", great ? 40 : 18, (s) => {
+            s.left = `${Math.random() * 100}%`;
+            s.animationDelay = `${0.2 + Math.random() * 1.1}s`;
+            s.animationDuration = `${1.4 + Math.random() * 1.2}s`;
+            s.setProperty("--sway", `${Math.random() * 40 - 20}px`);
+        });
+    }
     box.appendChild(layer);
     svg.classList.add(`hp_cast_${grade}`);
     sound(FORCE_SPELLS[name] && score >= 45 ? "curse" : "cast", score);
+}
+
+// Glitter that follows the wand over any spell drawing
+let lastTrail = 0;
+function wandTrail(e) {
+    const svg = e.target.closest?.("#hp_quiz_box svg");
+    if (!svg || performance.now() - lastTrail < 28) return;
+    lastTrail = performance.now();
+    const box = svg.closest("#hp_quiz_box");
+    const rect = box.getBoundingClientRect();
+    box.style.position = "relative";
+    const dot = document.createElement("i");
+    dot.className = "hp_trail";
+    dot.style.left = `${e.clientX - rect.left - box.clientLeft + box.scrollLeft + Math.random() * 10 - 5}px`;
+    dot.style.top = `${e.clientY - rect.top - box.clientTop + box.scrollTop + Math.random() * 10 - 5}px`;
+    dot.style.width = dot.style.height = `${6 + Math.random() * 10}px`;
+    box.appendChild(dot);
+    setTimeout(() => dot.remove(), 700);
 }
 
 // Magic that is not a wave of the wand: each has a small trial of its own
@@ -2586,7 +2628,7 @@ function gameGrade(score) {
 function potionGame([name, , need]) {
     const got = Object.fromEntries(Object.keys(need).map((k) => [k, 0]));
     const total = Object.values(need).reduce((a, b) => a + b, 0);
-    return openGame(name, L("Двигай котёл и лови только то, что в рецепте: чем больше ошибок, тем хуже (и опаснее) зелье. Потом нужно будет удержать нужный огонь.", "Move the cauldron and catch only what the recipe needs: more mistakes make the brew worse (and riskier). Then you'll need to hold the right heat."), 20, (stage, done) => {
+    return openGame(name, L("Двигай котёл и лови только то, что в рецепте: чем больше ошибок, тем хуже (и опаснее) зелье. Потом нужно будет удержать нужный огонь.", "Move the cauldron and catch only what the recipe needs: more mistakes make the brew worse (and riskier). Then you'll need to hold the right heat."), 24, (stage, done) => {
         stage.innerHTML = `<div class="hp_recipe"></div><div class="hp_field"><div class="hp_cauldron hp_img_pot"></div><div class="hp_cauldron hp_front_pot hp_img_pot"></div></div>`;
         const field = stage.querySelector(".hp_field");
         const pots = stage.querySelectorAll(".hp_cauldron"); // back and front, items fall between them
@@ -3096,10 +3138,14 @@ function heatMagic(canvas, state) {
 }
 
 function startHeatPhase(stage, field, ingredientScore, done) {
-    const low = 55 + Math.random() * 8;
-    const high = low + 16;
-    const needZone = 3.2; // seconds that must be spent in the target band
-    const maxTime = 9;
+    const baseMid = 63 + Math.random() * 8;
+    const baseWidth = 18;
+    let mid = baseMid, width = baseWidth;
+    let low = mid - width / 2, high = mid + width / 2;
+    const needZone = 4; // seconds that must be spent in the target band
+    const maxTime = 12;
+    // the fire misbehaves: it leaps up, the band shrinks or starts to wander
+    let quirk = null, quirkLeft = 0, quirkTime = 0, calm = 1.1, lastQuirk = "";
     let temp = 25 + Math.random() * 10;
     let inZone = 0, heating = false, frame = 0, last = performance.now(), smokeTimer = 0;
     const started = last;
@@ -3113,13 +3159,57 @@ function startHeatPhase(stage, field, ingredientScore, done) {
             </div>
             <div class="hp_heat_side">
                 <div class="hp_heat"><div class="hp_heat_zone" style="bottom:${low}%; height:${high - low}%"></div><div class="hp_heat_fill"></div></div>
+                <div class="hp_heat_warn" aria-live="polite"></div>
                 <button type="button" class="hp_flame">🔥</button>
             </div>
         </div>`;
     const fillEl = stage.querySelector(".hp_heat_fill");
     const flame = stage.querySelector(".hp_flame");
     const smokeEl = stage.querySelector(".hp_heat_smoke");
+    const zoneEl = stage.querySelector(".hp_heat_zone");
+    const gauge = stage.querySelector(".hp_heat");
+    const warnEl = stage.querySelector(".hp_heat_warn");
     let result = null;
+
+    const startQuirk = () => {
+        const kinds = ["surge", "narrow", "drift"].filter((k) => k !== lastQuirk);
+        quirk = lastQuirk = kinds[Math.floor(Math.random() * kinds.length)];
+        quirkTime = 0;
+        quirkLeft = { surge: 0.8, narrow: 2, drift: 2.4 }[quirk];
+        warnEl.textContent = {
+            surge: L("Огонь вспыхнул!", "The fire flares!"),
+            narrow: L("Зелье капризничает!", "The brew turns fussy!"),
+            drift: L("Жар гуляет!", "The heat wanders!"),
+        }[quirk];
+        gauge.classList.add(`hp_quirk_${quirk}`);
+        if (quirk === "surge") {
+            temp = Math.min(100, temp + 22 + Math.random() * 10);
+            burstFX(gauge, 75);
+            sound("whoosh");
+        } else sound("sizzle");
+    };
+    const stopQuirk = () => {
+        gauge.classList.remove(`hp_quirk_${quirk}`);
+        warnEl.textContent = "";
+        quirk = null;
+        calm = 0.6 + Math.random() * 0.7;
+    };
+    const moveZone = (dt) => {
+        if (quirk) {
+            quirkTime += dt;
+            quirkLeft -= dt;
+            if (quirkLeft <= 0) stopQuirk();
+        } else if ((calm -= dt) <= 0) startQuirk();
+        const wantMid = quirk === "drift" ? baseMid - 6 + Math.sin(quirkTime * 3.2) * 20 : baseMid;
+        const wantWidth = quirk === "narrow" ? 9 : baseWidth;
+        const ease = Math.min(1, dt * 7);
+        mid += (wantMid - mid) * ease;
+        width += (wantWidth - width) * ease;
+        low = mid - width / 2;
+        high = mid + width / 2;
+        zoneEl.style.bottom = `${low}%`;
+        zoneEl.style.height = `${width}%`;
+    };
     heatMagic(stage.querySelector(".hp_magic_fx"), () => ({
         heating: heating && result === null,
         good: result === null ? temp >= low && temp <= high : result >= 70,
@@ -3134,6 +3224,7 @@ function startHeatPhase(stage, field, ingredientScore, done) {
     flame.addEventListener("pointercancel", off);
     const finishHeat = () => {
         cancelAnimationFrame(frame);
+        if (quirk) stopQuirk();
         const heatScore = Math.min(100, (inZone / needZone) * 100);
         const total = ingredientScore * 0.6 + heatScore * 0.4;
         result = total;
@@ -3144,6 +3235,7 @@ function startHeatPhase(stage, field, ingredientScore, done) {
         const dt = Math.min(0.1, (now - last) / 1000);
         last = now;
         temp = Math.max(0, Math.min(100, temp + (heating ? 40 : -24) * dt));
+        moveZone(dt);
         const good = temp >= low && temp <= high;
         const burning = temp > high;
         if (good) inZone += dt;
@@ -4068,6 +4160,7 @@ jQuery(async () => {
     createSwitch();
     createPanel();
     maybeAutoStartQuiz();
+    document.addEventListener("pointermove", wandTrail, { passive: true });
 
     eventSource.on(event_types.CHARACTER_MESSAGE_RENDERED, (messageId) => {
         extractInfo(messageId);
