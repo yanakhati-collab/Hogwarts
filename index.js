@@ -1897,7 +1897,7 @@ const SPELL_LOOK = {
     "Нокс": ["#5b4b8a", "●"],
     "Инсендио": ["#ff8a3d", "🔥"],
     "Агуаменти": ["#6cc4ff", "💧"],
-    "Вингардиум Левиоса": ["#e9f1ff", "🪶"],
+    "Вингардиум Левиоса": ["#a99bff", "🪶"],
     "Экспекто Патронум": ["#cfeaff", "🦌"],
     "Серпенсортиа": ["#6fdc7f", "🐍"],
     "Экспеллиармус": ["#ff5a5a", "✦"],
@@ -1932,7 +1932,7 @@ const SPELL_ELEMENTS = {
     bird: ["#ffe9a8", "whoosh", "Авис|Оппуньо"],
     bat: ["#b9a0e8", "squeak", "Летучемышиный сглаз"],
     spider: ["#cfcfd8", "tick", "Арания Экзумай"],
-    feather: ["#e9f1ff", "whoosh", "Акцио|Вингардиум Левиоса|Чары левитации|Левикорпус|Либеракорпус|Асцендио|Аларте Аскендаре|Мобиликорпус|Локомотор|Пиертотум Локомотор|Десцендо"],
+    feather: ["#a99bff", "whoosh", "Акцио|Вингардиум Левиоса|Чары левитации|Левикорпус|Либеракорпус|Асцендио|Аларте Аскендаре|Мобиликорпус|Локомотор|Пиертотум Локомотор|Десцендо"],
     light: ["#fff3b0", "chime", "Люмос|Люмос Максима|Люмос Солем|Экспекто Патронум"],
     dark: ["#7d68b8", "whoosh", "Нокс|Обскуро|Дезиллюминационные чары|Чары невидимости|Чары недосягаемости|Эванеско|Делетриус|Фумос|Фиделиус"],
     blast: ["#ffab4a", "boom", "Бомбарда|Бомбарда Максима|Редукто|Конфринго|Экспульсо|Депримо|Дефодио"],
@@ -1986,6 +1986,18 @@ function elementSound(id, voice) {
     } else if (id === "bolt") {
         tone(ac, { freq: 1800, to: 120, length: 0.35, volume: 0.12, type: "square" });
         hiss(ac, { length: 0.4, volume: 0.16, filter: "highpass", freq: 2500 });
+    } else if (id === "feather") {
+        // something light rising into the air
+        hiss(ac, { length: 1.6, volume: 0.07, freq: 300, to: 2600 });
+        [392, 494, 587, 740, 880, 1175].forEach((freq, i) => tone(ac, { freq, to: freq * 1.12, at: i * 0.17, length: 0.7, volume: 0.05 }));
+    } else if (id === "light") {
+        [1047, 1319, 1568, 2093].forEach((freq, i) => tone(ac, { freq, at: i * 0.05, length: 1.4, volume: 0.04 }));
+    } else if (id === "dark") {
+        hiss(ac, { length: 1.5, volume: 0.16, filter: "lowpass", freq: 900, to: 70 });
+        tone(ac, { freq: 150, to: 45, length: 1.4, volume: 0.1 });
+    } else if (id === "shield") {
+        [220, 330, 440].forEach((freq) => tone(ac, { freq, length: 1.3, volume: 0.07, type: "triangle" }));
+        hiss(ac, { length: 0.5, volume: 0.08, freq: 400, to: 3000 });
     } else if (id === "music") {
         [523, 659, 784, 659, 880, 1047].forEach((freq, i) => tone(ac, { freq, at: i * 0.16, length: 0.3, volume: 0.08, type: "triangle" }));
     } else {
@@ -2013,7 +2025,7 @@ function elementFX(box, element, grade) {
         borderRadius: getComputedStyle(box).borderRadius,
     });
     aura.style.setProperty("--el", color);
-    aura.style.setProperty("--power", { great: 1, good: 0.75, weak: 0.4 }[grade]);
+    aura.style.setProperty("--power", { great: 1, good: 0.85, weak: 0.65 }[grade]);
     stage.appendChild(aura);
     setTimeout(() => stage.remove(), 3600);
     elementSound(id, voice);
@@ -2413,7 +2425,12 @@ function setSpellPrompt() {
         if (data.spell?.text) lines.push(data.spell.text);
         else if (data.spell) lines.push(L(`{{user}} колдует «${data.spell.name}», точность ${data.spell.score}%, ${spellGrade(data.spell.score)}. ${data.spell.mishap ?? ""} Опиши результат именно так, не называя цифр.`, `{{user}} casts "${T(data.spell.name)}", accuracy ${data.spell.score}%, ${spellGrade(data.spell.score)}. ${data.spell.mishap ?? ""} Describe exactly this result without naming numbers.`));
         data.luck ??= rollLuck();
-        lines.push(L(`Если другой персонаж колдует в этом ответе, его удача ${data.luck}%, ${spellGrade(data.luck)}.${data.luck < 45 ? " У него должна случиться неприятная осечка." : ""} Цифры в тексте не называй. Это касается только учеников: профессора и опытные взрослые волшебники колдуют уверенно и ошибаются, лишь если им помешали по сюжету.`, `If another character casts a spell in this reply, their luck is ${data.luck}%, ${spellGrade(data.luck)}.${data.luck < 45 ? " They must suffer an unpleasant misfire." : ""} Do not name numbers in the text. This applies to students only: professors and experienced adult wizards cast reliably and fail only if something in the story gets in their way.`));
+        // canon characters cast as they do in the books; luck is only for everyone else
+        const canon = L("Заклинания канонных персонажей соответствуют их навыкам по канону: сильные в колдовстве (например, Гермиона) колдуют уверенно и точно, слабые ошибаются так и там, где это в их характере. Отступление от канона возможно редко и только по понятной причине в сцене: помешали, отвлекли, сильное волнение, травма, чужая или сломанная палочка, чары не по возрасту. Взрослые опытные волшебники колдуют уверенно.",
+            "Canon characters cast as well as they do in canon: gifted ones (Hermione, for example) cast confidently and precisely, weak ones slip where and how it suits them. Departures from canon are rare and need a clear reason in the scene: interference, distraction, strong emotion, injury, a borrowed or broken wand, magic beyond their years. Experienced adult wizards cast reliably.");
+        const luck = L(`Только для неканонных учеников: если такой ученик колдует в этом ответе, его удача ${data.luck}%, ${spellGrade(data.luck)}.${data.luck < 45 ? " У него должна случиться неприятная осечка." : ""} Цифры в тексте не называй.`,
+            `Only for students who are not canon characters: if one casts a spell in this reply, their luck is ${data.luck}%, ${spellGrade(data.luck)}.${data.luck < 45 ? " They must suffer an unpleasant misfire." : ""} Do not name numbers in the text.`);
+        lines.push(canon, luck);
         lines.push(L("Покажи, как на результат заклинания реагируют окружающие (одноклассники, профессор, друзья) — смех, аплодисменты, подколка, неодобрение и т.п., — а не только голый итог самого заклинания.", "Show how those around react to the spell (classmates, the professor, friends): laughter, applause, teasing, disapproval and so on, not just the bare result."));
     }
     getContext().setExtensionPrompt("hp_spell", lines.join("\n"), 1, 1);

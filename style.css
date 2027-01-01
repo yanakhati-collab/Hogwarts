@@ -642,3 +642,7 @@ html.hp_theme_hufflepuff { --hpt-letter:"П"; }
 #hp_trace.hp_cast_great .hp_inkglow, #hp_trace.hp_cast_good .hp_inkglow { stroke: #ffd98a; opacity: .55; }
 #hp_trace.hp_cast_fail .hp_inkglow { opacity: 0; }
 .hp_aura { will-change: opacity; }
+/* levitation: the glow drifts up and down */
+.hp_aura_feather { animation: hp_aura 3.4s ease-out forwards, hp_float 1.7s ease-in-out 2; }
+@keyframes hp_float { 50% { transform: translateY(-16px); } }
+@media (prefers-reduced-motion: reduce) { .hp_aura_feather { animation: hp_aura 3.4s ease-out forwards; } }
