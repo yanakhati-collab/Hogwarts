@@ -1587,6 +1587,10 @@ function knownSpell(text) {
 
 // what goes wrong when the result is bad
 const MISHAPS = {
+    stars: {
+        weak: ["карта неба вышла неточной, звёзды перепутаны местами", "телескоп сбился, половина созвездия не найдена"],
+        fail: ["вместо созвездия на карте получилась клякса", "телескоп крутанулся и стукнул по лбу"],
+    },
     spell: {
         weak: ["эффект вышел кривым и задел не ту вещь", "заклинание сработало наполовину и быстро сошло на нет", "палочка выплюнула искры и дала побочный эффект"],
         fail: ["заклинание отрикошетило в самого колдующего", "вышел обратный эффект", "раздался хлопок, и пострадало то, что рядом", "чары ударили в постороннего человека"],
@@ -1971,8 +1975,8 @@ function elementSound(id, voice) {
     const many = (n, gap, play) => { for (let i = 0; i < n; i++) play(i * gap + rnd(0, gap / 2), i); };
     if (id === "fire" || id === "bluefire") {
         // the flare, then crackling
-        hiss(ac, { length: 1.1, volume: 0.28, filter: "lowpass", freq: 180, to: 3200 });
-        tone(ac, { freq: 70, to: 150, length: 0.6, volume: 0.12, type: "sawtooth" });
+        hiss(ac, { length: 0.9, volume: 0.17, freq: 700, to: 2400 });
+        hiss(ac, { at: 0.08, length: 0.7, volume: 0.07, filter: "highpass", freq: 2500, to: 5000 });
         many(22, 0.08, (at) => hiss(ac, { at: at + 0.3, length: rnd(0.015, 0.05), volume: rnd(0.04, 0.11), freq: rnd(1500, 4500) }));
     } else if (id === "bubble") {
         many(20, 0.075, (at) => { const freq = rnd(350, 900); tone(ac, { freq, to: freq * rnd(1.6, 2.4), at, length: rnd(0.05, 0.1), volume: rnd(0.04, 0.09) }); });
@@ -3523,6 +3527,7 @@ function mandrakeGame() {
 function findGame(text) {
     const t = String(text || "").toLowerCase();
     const acts = (verbs, thing) => t.split(/[.!?\n]+/).some((part) => verbs.test(part) && thing.test(part));
+    if (acts(/смотр|наблюда|навожу|настраива|ищу|черчу|изуча|look|gaz|observ|adjust|aim|chart/, /созвезди|телескоп|constellation|telescope/)) return { kind: "stars" };
     if (acts(/выдерг|выдерн|тян|тащ|пересажив|вытаск|вытащ|хвата/, /мандрагор/)) return { kind: "herb" };
     if (acts(/варю|варить|сварить|сварю|начина|приступ|бросаю|кидаю|добавля|помешива|готовлю/, /зель|котёл|котел|котл|бальзам|амортенц|напиток/)) {
         return { kind: "potion", recipe: RECIPES.find(([, p]) => new RegExp(p).test(t)) || RECIPES[Math.floor(Math.random() * RECIPES.length)] };
@@ -3535,12 +3540,126 @@ function findGame(text) {
     return null;
 }
 
+// ---------- Astronomy ----------
+
+// [ru, en, stars around (0,0), lines between them]
+const CONSTELLATIONS = [
+    ["Большая Медведица", "Ursa Major", [[-85,-35],[-50,-40],[-22,-22],[8,-8],[15,28],[70,40],[82,2]], [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,3]]],
+    ["Кассиопея", "Cassiopeia", [[-80,-25],[-42,30],[0,-5],[40,35],[78,-35]], [[0,1],[1,2],[2,3],[3,4]]],
+    ["Орион", "Orion", [[-45,-70],[42,-62],[-18,5],[0,0],[18,-6],[-38,72],[48,64]], [[0,2],[1,4],[2,3],[3,4],[2,5],[4,6],[0,1]]],
+    ["Лебедь", "Cygnus", [[0,-75],[0,-25],[0,70],[-70,-5],[-35,-22],[38,-30],[74,-48]], [[0,1],[1,2],[3,4],[4,1],[1,5],[5,6]]],
+    ["Лев", "Leo", [[-80,30],[-35,-5],[25,0],[40,-40],[65,-60],[80,-35],[30,35]], [[0,1],[1,2],[2,3],[3,4],[4,5],[2,6],[6,0]]],
+    ["Лира", "Lyra", [[-5,-75],[-18,-25],[28,-15],[-28,60],[18,70]], [[0,1],[0,2],[1,2],[1,3],[2,4],[3,4]]],
+];
+
+function starGame() {
+    const [ru, en, base, edges] = CONSTELLATIONS[Math.floor(Math.random() * CONSTELLATIONS.length)];
+    const seconds = 40;
+    const hint = L(`Наведи телескоп: совмести «${ru}» с бледными звёздами. Тащи фигуру, крути за круглую ручку, растягивай и сжимай за квадратную.`,
+        `Align "${en}" with the faint stars. Drag the figure, turn it with the round handle, stretch and squeeze it with the square one.`);
+    return openGame(L("Астрономия", "Astronomy"), hint, seconds, (stage, done) => {
+        const rnd = (a, b) => a + Math.random() * (b - a);
+        const halfW = Math.max(...base.map((p) => Math.abs(p[0])));
+        const halfH = Math.max(...base.map((p) => Math.abs(p[1])));
+        const target = base.map(([x, y]) => ({ x: 150 + x, y: 150 + y }));
+        const state = { x: rnd(110, 190), y: rnd(110, 190), angle: rnd(1, 2.4) * (Math.random() < 0.5 ? -1 : 1), sx: rnd(0.55, 1.35), sy: rnd(0.55, 1.35) };
+        const dust = Array.from({ length: 45 }, () => `<circle class="hp_dust" cx="${rnd(0, 300)}" cy="${rnd(0, 300)}" r="${rnd(0.5, 1.6)}" style="animation-delay:${-rnd(0, 3)}s"/>`).join("");
+        stage.innerHTML = `<svg class="hp_sky" viewBox="0 0 300 300">${dust}
+            ${edges.map(([a, b]) => `<line class="hp_ghost" x1="${target[a].x}" y1="${target[a].y}" x2="${target[b].x}" y2="${target[b].y}"/>`).join("")}
+            ${target.map((p) => `<circle class="hp_ghost_star" cx="${p.x}" cy="${p.y}" r="8"/>`).join("")}
+            ${edges.map(() => `<line class="hp_edge"/>`).join("")}
+            <line class="hp_stem"/>${base.map(() => `<path class="hp_star" d="M0-10L2.5-2.5L10 0L2.5 2.5L0 10L-2.5 2.5L-10 0L-2.5-2.5Z"/>`).join("")}
+            <circle class="hp_handle" data-h="turn" r="11"/><rect class="hp_handle" data-h="size" width="20" height="20" rx="4"/></svg>`;
+        const svg = stage.querySelector("svg");
+        const lines = svg.querySelectorAll(".hp_edge");
+        const stars = svg.querySelectorAll(".hp_star");
+        const turn = svg.querySelector('[data-h="turn"]');
+        const size = svg.querySelector('[data-h="size"]');
+        const stem = svg.querySelector(".hp_stem");
+        const opened = performance.now();
+        let drag = null, error = 99, held = null, solved = false, litBefore = 0;
+
+        const place = (x, y) => {
+            const cos = Math.cos(state.angle), sin = Math.sin(state.angle);
+            return { x: state.x + x * cos - y * sin, y: state.y + x * sin + y * cos };
+        };
+        const nearest = (p, list) => Math.min(...list.map((q) => Math.hypot(p.x - q.x, p.y - q.y)));
+        const draw = () => {
+            const now = base.map(([x, y]) => place(x * state.sx, y * state.sy));
+            lines.forEach((line, i) => {
+                const [a, b] = edges[i];
+                Object.entries({ x1: now[a].x, y1: now[a].y, x2: now[b].x, y2: now[b].y }).forEach(([k, v]) => line.setAttribute(k, v));
+            });
+            let lit = 0;
+            stars.forEach((star, i) => {
+                const on = nearest(now[i], target) < 9;
+                lit += on;
+                star.classList.toggle("hp_lit", on);
+                star.setAttribute("transform", `translate(${now[i].x} ${now[i].y})`);
+            });
+            if (lit > litBefore) sound("sparkle");
+            litBefore = lit;
+            error = (now.reduce((sum, p) => sum + nearest(p, target), 0) + target.reduce((sum, p) => sum + nearest(p, now), 0)) / (now.length * 2);
+            const top = place(0, -halfH * state.sy - 24), root = place(0, -halfH * state.sy);
+            const corner = place(halfW * state.sx + 14, halfH * state.sy + 14);
+            turn.setAttribute("cx", top.x);
+            turn.setAttribute("cy", top.y);
+            size.setAttribute("x", corner.x - 10);
+            size.setAttribute("y", corner.y - 10);
+            Object.entries({ x1: root.x, y1: root.y, x2: top.x, y2: top.y }).forEach(([k, v]) => stem.setAttribute(k, v));
+        };
+        const point = (e) => new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+        const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+        svg.addEventListener("pointerdown", (e) => {
+            const p = point(e);
+            svg.setPointerCapture(e.pointerId);
+            drag = { what: e.target.dataset?.h || "move", dx: state.x - p.x, dy: state.y - p.y };
+        });
+        svg.addEventListener("pointermove", (e) => {
+            if (!drag || solved) return;
+            const p = point(e);
+            const x = p.x - state.x, y = p.y - state.y;
+            if (drag.what === "turn") state.angle = Math.atan2(y, x) + Math.PI / 2;
+            else if (drag.what === "size") {
+                const cos = Math.cos(state.angle), sin = Math.sin(state.angle);
+                state.sx = clamp((x * cos + y * sin - 14) / halfW, 0.4, 1.7);
+                state.sy = clamp((y * cos - x * sin - 14) / halfH, 0.4, 1.7);
+            } else {
+                state.x = clamp(p.x + drag.dx, 50, 250);
+                state.y = clamp(p.y + drag.dy, 50, 250);
+            }
+            draw();
+        });
+        svg.addEventListener("pointerup", () => { drag = null; });
+
+        // solved: hold the figure on the stars for half a second; the sooner, the better
+        const check = setInterval(() => {
+            if (solved) return;
+            const spent = (performance.now() - opened) / 1000;
+            if (error < 7) held ??= spent;
+            else held = null;
+            if (held !== null && spent - held >= 0.5) {
+                solved = true;
+                svg.classList.add("hp_solved");
+                const score = Math.round(100 - Math.max(0, held - 12) * 1.1);
+                const box = stage.closest("#hp_quiz_box");
+                if (box) elementFX(box, spellElement("Люмос"), "great");
+                burstFX(stage, score);
+                done(score);
+            } else if (spent >= seconds) done(Math.max(0, 1 - error / 45) * 65);
+        }, 100);
+        draw();
+        return () => clearInterval(check);
+    });
+}
+
 async function playGame(game) {
     const potion = game.kind === "potion";
-    const score = await (potion ? potionGame(game.recipe) : mandrakeGame());
+    const score = await (potion ? potionGame(game.recipe) : game.kind === "stars" ? starGame() : mandrakeGame());
     if (score === null) return null;
     const what = potion
         ? L(`варит «${game.recipe[0]}»`, `brews "${T(game.recipe[0])}"`)
+        : game.kind === "stars" ? L("наблюдает за созвездиями на астрономии", "charts the constellations in Astronomy")
         : L("выдёргивает мандрагору", "pulls up a Mandrake");
     const tail = mishap(game.kind, score);
     return { score, text: L(`{{user}} ${what}: результат ${score}%, ${gameGrade(score)}. ${tail} Опиши исход именно так, не называя цифр.`, `{{user}} ${what}: result ${score}%, ${gameGrade(score)}. ${tail} Describe exactly this outcome without naming numbers.`) };
@@ -4052,10 +4171,24 @@ function renderPanel() {
         ${data.pendingEvent ? `<div class="hp_status">${L("Ивент ждёт своей сцены", "Event waiting for its scene")}: ${esc(T(data.pendingEvent))}</div>` : ""}
         <label class="hp_check"><input type="checkbox" id="hp_sound" ${ensureSettings().sound !== false ? "checked" : ""} /> ${L("Звуки магии и котла", "Spell and cauldron sounds")}</label>
         <label class="hp_check"><input type="checkbox" id="hp_infoblock" ${ensureSettings().infoblock ? "checked" : ""} /> ${L("Инфоблок под ответами", "Infoblock under replies")}</label>
-        <label class="hp_check"><input type="checkbox" id="hp_spells" ${ensureSettings().spells !== false ? "checked" : ""} /> ${L("Мини-игры: чары, зелья, травы", "Mini-games: spells, potions, herbs")}</label>
-        <div class="hp_actions"><button data-game="potion">🧪 ${L("Сварить зелье", "Brew a potion")}</button><button data-game="herb">🌿 ${L("Мандрагора", "Mandrake")}</button></div>
-        <select id="hp_cast_name">${SPELLS.map(([n], i) => [T(n), i]).sort((a, b) => a[0].localeCompare(b[0])).map(([n, i]) => `<option value="${i}">${n}</option>`).join("")}</select>
-        <div class="hp_actions"><button id="hp_cast">${L("Колдовать", "Cast")}</button><button id="hp_practice">${L("Потренироваться", "Practise")}</button></div>
+        <label class="hp_check"><input type="checkbox" id="hp_spells" ${ensureSettings().spells !== false ? "checked" : ""} /> ${L("Мини-игры по ходу ролевой", "Mini-games during the roleplay")}</label>
+        <div class="hp_games">
+            <div class="hp_modes">
+                <button data-mode="play" class="${ensureSettings().gameMode !== "train" ? "hp_on" : ""}">${L("В ролевой", "For the story")}</button>
+                <button data-mode="train" class="${ensureSettings().gameMode === "train" ? "hp_on" : ""}">${L("Тренировка", "Practice")}</button>
+            </div>
+            <small>${ensureSettings().gameMode === "train" ? L("Просто урок: результат никуда не идёт.", "Just a lesson: the result goes nowhere.") : L("Результат попадёт в ролевую со следующим сообщением.", "The result goes into the story with your next message.")}</small>
+            <div class="hp_spell_row">
+                <select id="hp_cast_name">${SPELLS.map(([n], i) => [T(n), i]).sort((a, b) => a[0].localeCompare(b[0])).map(([n, i]) => `<option value="${i}">${n}</option>`).join("")}</select>
+                <button id="hp_cast">${L("Колдовать", "Cast")}</button>
+            </div>
+            <div class="hp_tiles">
+                <button data-game="potion">${L("Зелья", "Potions")}</button>
+                <button data-game="herb">${L("Мандрагора", "Mandrake")}</button>
+                <button data-game="stars">${L("Астрономия", "Astronomy")}</button>
+                <button id="hp_practice">${L("Случайные чары", "Random spell")}</button>
+            </div>
+        </div>
         ${data.spell?.pending ? `<div class="hp_status">${data.spell.name ? T(data.spell.name) : L("Урок", "Class")}: ${data.spell.score}%. ${L("Теперь отправь сообщение.", "Now send your message.")}</div>` : ""}
         <label class="hp_check">${L("Тема", "Theme")}</label>
         <select id="hp_theme">${[["colors", L("Цвета факультета", "House colours")], ["off", L("Без перекраски", "No recolouring")]]
@@ -4091,7 +4224,7 @@ function renderPanel() {
     document.getElementById("hp_cast").addEventListener("click", async () => {
         const spell = SPELLS[document.getElementById("hp_cast_name").value];
         const score = await traceSpell(spell);
-        if (score === null) return;
+        if (score === null || ensureSettings().gameMode === "train") return;
         getChatData().spell = { name: spell[0], score, mishap: mishap("spell", score), pending: true };
         setSpellPrompt();
         savePoints();
@@ -4099,12 +4232,24 @@ function renderPanel() {
     panel.querySelectorAll("[data-game]").forEach((button) => button.addEventListener("click", async () => {
         const recipe = RECIPES[Math.floor(Math.random() * RECIPES.length)];
         const result = await playGame({ kind: button.dataset.game, recipe });
-        if (!result) return;
+        if (!result || ensureSettings().gameMode === "train") return;
         getChatData().spell = { ...result, pending: true };
         setSpellPrompt();
         savePoints();
     }));
-    document.getElementById("hp_practice").addEventListener("click", () => traceSpell(SPELLS[Math.floor(Math.random() * SPELLS.length)]));
+    document.getElementById("hp_practice").addEventListener("click", async () => {
+        const spell = SPELLS[Math.floor(Math.random() * SPELLS.length)];
+        const score = await traceSpell(spell);
+        if (score === null || ensureSettings().gameMode === "train") return;
+        getChatData().spell = { name: spell[0], score, mishap: mishap("spell", score), pending: true };
+        setSpellPrompt();
+        savePoints();
+    });
+    panel.querySelectorAll("[data-mode]").forEach((button) => button.addEventListener("click", () => {
+        ensureSettings().gameMode = button.dataset.mode;
+        saveSettingsDebounced();
+        renderPanel();
+    }));
     document.getElementById("hp_names").addEventListener("change", (e) => {
         ensureSettings().names = e.target.checked;
         savePoints();
