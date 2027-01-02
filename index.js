@@ -1036,6 +1036,7 @@ function renderAllInfo() {
 
 function setInfoPrompt() {
     const context = getContext();
+    // isInfoOn already includes the main switch
     if (!isInfoOn()) {
         context.setExtensionPrompt(INFO_KEY, "", 1, 0);
         return;
@@ -1091,15 +1092,20 @@ function isEnabled() {
     return ensureSettings().enabled !== false;
 }
 
+function clearPrompts() {
+    const context = getContext();
+    context.setExtensionPrompt(PROMPT_KEY, "", 1, 4);
+    context.setExtensionPrompt("hp_spell", "", 1, 1);
+    context.setExtensionPrompt(INFO_KEY, "", 1, 0);
+}
+
 function removeEverything() {
     closeQuizModal();
     document.getElementById("house_points_wrapper")?.remove();
     document.querySelectorAll(".hp_nav").forEach((el) => el.remove());
     document.documentElement.classList.remove("hp_names", ...HOUSES.map((h) => `hp_theme_${h}`));
     const context = getContext();
-    context.setExtensionPrompt(PROMPT_KEY, "", 1, 4);
-    context.setExtensionPrompt("hp_spell", "", 1, 1);
-    context.setExtensionPrompt(INFO_KEY, "", 1, 0);
+    clearPrompts();
     document.querySelectorAll(".hpi-card").forEach((el) => el.remove());
 }
 
@@ -1114,6 +1120,8 @@ function setEnabled(enabled) {
 }
 
 // The switch lives in the Extensions menu, so it stays reachable while everything else is gone
+const VERSION = "6.48.0";
+
 function createSwitch() {
     const host = document.getElementById("extensions_settings2") || document.getElementById("extensions_settings");
     if (!host || document.getElementById("hp_enabled")) return;
@@ -1126,6 +1134,7 @@ function createSwitch() {
                 <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
             </div>
             <div class="inline-drawer-content">
+                <small>v${VERSION}</small>
                 <label class="checkbox_label"><input type="checkbox" id="hp_enabled" /> <span></span></label>
                 <label class="checkbox_label"><input type="checkbox" id="hp_infoblock_menu" /> <span class="hp_info_label"></span></label>
                 <label>Язык / Language<select id="hp_lang" class="text_pole"><option value="ru">Русский</option><option value="en">English</option></select></label>
@@ -2481,7 +2490,8 @@ function rollbackLastReply() {
 }
 
 function onGenerationStarted(type, params, dryRun) {
-    if (dryRun || !isEnabled()) return;
+    if (!isEnabled()) return clearPrompts();
+    if (dryRun) return;
     if (type === "swipe" || type === "regenerate") rollbackLastReply();
     // a continued or background generation is not a new reply, so the same luck stays
     if (type !== "continue" && type !== "quiet") getChatData().luck = rollLuck();
@@ -4381,7 +4391,7 @@ function createPanel() {
     const wrapper = document.createElement("div");
     wrapper.id = "house_points_wrapper";
     wrapper.innerHTML = `
-        <button id="house_points_header">${L("Баллы факультетов", "House Points")} <small>6.29</small> <span id="hp_toggle">▾</span></button>
+        <button id="house_points_header">${L("Баллы факультетов", "House Points")} <small>${VERSION}</small> <span id="hp_toggle">▾</span></button>
         <div id="house_points_panel"></div>
         <div id="house_points_controls">
             <button id="hp_reset">${L("Сбросить баллы", "Reset points")}</button>
