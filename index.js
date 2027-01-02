@@ -3567,19 +3567,23 @@ const CONSTELLATIONS = [
 
 function starGame() {
     const [ru, en, base, edges] = CONSTELLATIONS[Math.floor(Math.random() * CONSTELLATIONS.length)];
-    const seconds = 40;
-    const hint = L(`Наведи телескоп: совмести «${ru}» с бледными звёздами. Тащи фигуру, крути за круглую ручку, растягивай и сжимай за квадратную.`,
-        `Align "${en}" with the faint stars. Drag the figure, turn it with the round handle, stretch and squeeze it with the square one.`);
+    const seconds = 45;
+    const hint = L(`Наведи телескоп: наложи «${ru}» на бледные звёзды так, чтобы загорелись все до одной (есть и лишние). Тащи фигуру, крути за круглую ручку, растягивай и сжимай за квадратную.`,
+        `Lay "${en}" over the faint stars so that every star lights up (some are decoys). Drag the figure, turn it with the round handle, stretch and squeeze it with the square one.`);
     return openGame(L("Астрономия", "Astronomy"), hint, seconds, (stage, done) => {
         const rnd = (a, b) => a + Math.random() * (b - a);
         const halfW = Math.max(...base.map((p) => Math.abs(p[0])));
         const halfH = Math.max(...base.map((p) => Math.abs(p[1])));
         const target = base.map(([x, y]) => ({ x: 150 + x, y: 150 + y }));
+        const decoys = [];
+        for (let tries = 0; decoys.length < 4 && tries < 300; tries++) {
+            const p = { x: rnd(45, 255), y: rnd(45, 255) };
+            if ([...target, ...decoys].every((q) => Math.hypot(p.x - q.x, p.y - q.y) > 28)) decoys.push(p);
+        }
         const state = { x: rnd(110, 190), y: rnd(110, 190), angle: rnd(1, 2.4) * (Math.random() < 0.5 ? -1 : 1), sx: rnd(0.55, 1.35), sy: rnd(0.55, 1.35) };
         const dust = Array.from({ length: 45 }, () => `<circle class="hp_dust" cx="${rnd(0, 300)}" cy="${rnd(0, 300)}" r="${rnd(0.5, 1.6)}" style="animation-delay:${-rnd(0, 3)}s"/>`).join("");
         stage.innerHTML = `<svg class="hp_sky" viewBox="0 0 300 300">${dust}
-            ${edges.map(([a, b]) => `<line class="hp_ghost" x1="${target[a].x}" y1="${target[a].y}" x2="${target[b].x}" y2="${target[b].y}"/>`).join("")}
-            ${target.map((p) => `<circle class="hp_ghost_star" cx="${p.x}" cy="${p.y}" r="8"/>`).join("")}
+            ${[...target, ...decoys].map((p) => `<circle class="hp_ghost_star" cx="${p.x}" cy="${p.y}" r="8"/>`).join("")}
             ${edges.map(() => `<line class="hp_edge"/>`).join("")}
             <line class="hp_stem"/>${base.map(() => `<path class="hp_star" d="M0-10L2.5-2.5L10 0L2.5 2.5L0 10L-2.5 2.5L-10 0L-2.5-2.5Z"/>`).join("")}
             <circle class="hp_handle" data-h="turn" r="11"/><rect class="hp_handle" data-h="size" width="20" height="20" rx="4"/></svg>`;
@@ -3590,7 +3594,7 @@ function starGame() {
         const size = svg.querySelector('[data-h="size"]');
         const stem = svg.querySelector(".hp_stem");
         const opened = performance.now();
-        let drag = null, error = 99, held = null, solved = false, litBefore = 0;
+        let drag = null, error = 99, placed = 0, matched = false, held = null, solved = false, litBefore = 0;
 
         const place = (x, y) => {
             const cos = Math.cos(state.angle), sin = Math.sin(state.angle);
@@ -3605,13 +3609,16 @@ function starGame() {
             });
             let lit = 0;
             stars.forEach((star, i) => {
-                const on = nearest(now[i], target) < 9;
+                const on = nearest(now[i], target) < 6;
                 lit += on;
                 star.classList.toggle("hp_lit", on);
                 star.setAttribute("transform", `translate(${now[i].x} ${now[i].y})`);
             });
             if (lit > litBefore) sound("sparkle");
             litBefore = lit;
+            placed = lit / now.length;
+            // every single star has to sit on its own place, an average is not enough
+            matched = lit === now.length && target.every((p) => nearest(p, now) < 6);
             error = (now.reduce((sum, p) => sum + nearest(p, target), 0) + target.reduce((sum, p) => sum + nearest(p, now), 0)) / (now.length * 2);
             const top = place(0, -halfH * state.sy - 24), root = place(0, -halfH * state.sy);
             const corner = place(halfW * state.sx + 14, halfH * state.sy + 14);
@@ -3649,17 +3656,17 @@ function starGame() {
         const check = setInterval(() => {
             if (solved) return;
             const spent = (performance.now() - opened) / 1000;
-            if (error < 7) held ??= spent;
+            if (matched) held ??= spent;
             else held = null;
             if (held !== null && spent - held >= 0.5) {
                 solved = true;
                 svg.classList.add("hp_solved");
-                const score = Math.round(100 - Math.max(0, held - 12) * 1.1);
+                const score = Math.round(100 - Math.max(0, held - 10) * 1.1 - Math.max(0, error - 2) * 3);
                 const box = stage.closest("#hp_quiz_box");
                 if (box) elementFX(box, spellElement("Люмос"), "great");
                 burstFX(stage, score);
                 done(score);
-            } else if (spent >= seconds) done(Math.max(0, 1 - error / 45) * 65);
+            } else if (spent >= seconds) done(placed * 55); // unfinished is never a success
         }, 100);
         draw();
         return () => clearInterval(check);
