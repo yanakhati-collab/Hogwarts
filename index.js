@@ -4468,10 +4468,13 @@ function openCourseSelect() {
             return;
         }
         more.innerHTML = `<div>${L("Что преподаёшь?", "What do you teach?")}</div>
-            <div class="hp_subjects">${SUBJECTS.map(([ru, en]) => `<label><input type="checkbox" value="${ru}" ${data.subjects?.includes(ru) ? "checked" : ""} /> ${L(ru, en)}</label>`).join("")}</div>
+            <div class="hp_subjects">${SUBJECTS.map(([ru, en]) => `<button type="button" data-subject="${ru}" aria-pressed="${!!data.subjects?.includes(ru)}">${L(ru, en)}</button>`).join("")}</div>
             <button id="hp_role_save">${L("Задать", "Set")}</button>`;
+        more.querySelectorAll("[data-subject]").forEach((chip) => chip.addEventListener("click", () => {
+            chip.setAttribute("aria-pressed", chip.getAttribute("aria-pressed") !== "true");
+        }));
         more.querySelector("#hp_role_save").addEventListener("click", () => {
-            const subjects = [...more.querySelectorAll("input:checked")].map((box) => box.value);
+            const subjects = [...more.querySelectorAll('[data-subject][aria-pressed="true"]')].map((chip) => chip.dataset.subject);
             if (subjects.length) setRole(role, { subjects });
         });
     }));

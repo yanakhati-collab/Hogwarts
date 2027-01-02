@@ -673,4 +673,6 @@ html.hp_theme_hufflepuff { --hpt-letter:"П"; }
 
 /* Role and subjects */
 .hp_role_more { display: grid; gap: 8px; margin: 8px 0; }
-.hp_subjects { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 4px; max-height: 40vh; overflow-y: auto; text-align: left; }
+.hp_subjects { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; max-height: 40vh; overflow-y: auto; padding: 2px; }
+#hp_quiz_box .hp_subjects button { width: 100%; height: auto; margin: 0; padding: 7px 8px; line-height: 1.2; text-align: center; border: 1px solid rgba(190, 165, 110, .35); border-radius: 8px; opacity: .7; }
+#hp_quiz_box .hp_subjects button[aria-pressed="true"] { opacity: 1; border-color: #e8c978; background: rgba(232, 201, 120, .22); box-shadow: 0 0 8px rgba(232, 201, 120, .45); }
