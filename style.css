@@ -670,3 +670,7 @@ html.hp_theme_hufflepuff { --hpt-letter:"П"; }
 .hp_solved .hp_edge { stroke: #ffd76a; stroke-width: 4; stroke-dasharray: 12 8; animation: hp_flow .6s linear infinite; }
 .hp_solved .hp_handle, .hp_solved .hp_stem { display: none; }
 @keyframes hp_flow { to { stroke-dashoffset: -20; } }
+
+/* Role and subjects */
+.hp_role_more { display: grid; gap: 8px; margin: 8px 0; }
+.hp_subjects { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 4px; max-height: 40vh; overflow-y: auto; text-align: left; }

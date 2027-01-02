@@ -2,7 +2,7 @@
 
 A Harry Potter roleplay extension for SillyTavern: house points, sorting, wands, timetable, spells, mini-games, story events and an in-chat infoblock. The interface is available in **English** and **Russian**.
 
-Author: **Jaskier** · Version 6.43.0
+Author: **Jaskier** · Version 6.45.0
 
 ## Installation
 
@@ -45,7 +45,7 @@ Everything else is in the floating House Points panel.
 
 ### Your character
 - Sorting Hat quiz, or choose a house by hand.
-- School year: the same as the Golden Trio, or your own.
+- Role: student (year as the Golden Trio or your own), professor (with subjects and a teaching timetable), Headmaster or castle staff.
 - Wand: get one from Ollivander or describe your own.
 - Era: the Golden Trio, the Marauders, Tom Riddle's time and so on.
 

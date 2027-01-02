@@ -3582,6 +3582,9 @@ function starGame() {
         }
         const state = { x: rnd(110, 190), y: rnd(110, 190), angle: rnd(1, 2.4) * (Math.random() < 0.5 ? -1 : 1), sx: rnd(0.55, 1.35), sy: rnd(0.55, 1.35) };
         const dust = Array.from({ length: 45 }, () => `<circle class="hp_dust" cx="${rnd(0, 300)}" cy="${rnd(0, 300)}" r="${rnd(0.5, 1.6)}" style="animation-delay:${-rnd(0, 3)}s"/>`).join("");
+        // the handles sit at a random side every time, so they say nothing about which way is up
+        const kx = Math.random() < 0.5 ? -1 : 1, ky = Math.random() < 0.5 ? -1 : 1;
+        const turnAt = Math.atan2(-ky, -kx) + rnd(-0.9, 0.9);
         stage.innerHTML = `<svg class="hp_sky" viewBox="0 0 300 300">${dust}
             ${[...target, ...decoys].map((p) => `<circle class="hp_ghost_star" cx="${p.x}" cy="${p.y}" r="8"/>`).join("")}
             ${edges.map(() => `<line class="hp_edge"/>`).join("")}
@@ -3620,8 +3623,10 @@ function starGame() {
             // every single star has to sit on its own place, an average is not enough
             matched = lit === now.length && target.every((p) => nearest(p, now) < 6);
             error = (now.reduce((sum, p) => sum + nearest(p, target), 0) + target.reduce((sum, p) => sum + nearest(p, now), 0)) / (now.length * 2);
-            const top = place(0, -halfH * state.sy - 24), root = place(0, -halfH * state.sy);
-            const corner = place(halfW * state.sx + 14, halfH * state.sy + 14);
+            const reach = Math.max(halfW * state.sx, halfH * state.sy) + 22;
+            const top = place(Math.cos(turnAt) * reach, Math.sin(turnAt) * reach);
+            const root = place(Math.cos(turnAt) * (reach - 22), Math.sin(turnAt) * (reach - 22));
+            const corner = place(kx * (halfW * state.sx + 14), ky * (halfH * state.sy + 14));
             turn.setAttribute("cx", top.x);
             turn.setAttribute("cy", top.y);
             size.setAttribute("x", corner.x - 10);
@@ -3639,11 +3644,11 @@ function starGame() {
             if (!drag || solved) return;
             const p = point(e);
             const x = p.x - state.x, y = p.y - state.y;
-            if (drag.what === "turn") state.angle = Math.atan2(y, x) + Math.PI / 2;
+            if (drag.what === "turn") state.angle = Math.atan2(y, x) - turnAt;
             else if (drag.what === "size") {
                 const cos = Math.cos(state.angle), sin = Math.sin(state.angle);
-                state.sx = clamp((x * cos + y * sin - 14) / halfW, 0.4, 1.7);
-                state.sy = clamp((y * cos - x * sin - 14) / halfH, 0.4, 1.7);
+                state.sx = clamp((kx * (x * cos + y * sin) - 14) / halfW, 0.4, 1.7);
+                state.sy = clamp((ky * (y * cos - x * sin) - 14) / halfH, 0.4, 1.7);
             } else {
                 state.x = clamp(p.x + drag.dx, 50, 250);
                 state.y = clamp(p.y + drag.dy, 50, 250);
@@ -3863,7 +3868,7 @@ function updatePrompt() {
         const era = data.year ? eraLines(data.year).join(". ") : "";
         if (isEn()) {
             if (data.assignedHouse) lines.push(`{{user}}'s house: ${T(HOUSE_LABELS[data.assignedHouse])}.`);
-            lines.push(`{{user}}'s year: ${data.course}.`);
+            lines.push(roleLine(data));
             if (data.year) lines.push(`Time period: the ${data.year}/${data.year + 1} school year. ${era}. Follow this strictly: do not bring into the scene students who are not at Hogwarts at this time.`);
             lines.push(`In-game time: ${formatTime(data.time)}. On the timetable now: ${t.now}. Next: ${t.next}.`);
             lines.push("House points are awarded to and taken from any of the four houses, not only {{user}}'s: follow what NPCs of every house do in the story (answering in class, breaking rules, helping another student, a brave deed and so on), not only {{user}}. When a professor or prefect awards or takes points, whatever the house and whoever's actions, you must add the matching tag at the end of the reply: [GRYFFINDOR +10], [SLYTHERIN -5], [RAVENCLAW +10] or [HUFFLEPUFF +5]. One reply may carry several tags if several houses gain or lose points at once. Show how those around react: the house cheers or protests, rivals gloat or scowl, particular students may comment aloud.");
@@ -3873,7 +3878,7 @@ function updatePrompt() {
             if (data.pendingEvent) lines.push(`A story event for the coming scene (unfold it naturally right now, do not announce it separately, show how the characters around react): ${T(data.pendingEvent)}`);
         } else {
         if (data.assignedHouse) lines.push(`Факультет {{user}}: ${T(HOUSE_LABELS[data.assignedHouse])}.`);
-        lines.push(`Курс {{user}}: ${data.course}.`);
+        lines.push(roleLine(data));
         if (data.year) lines.push(`Время действия: ${data.year}/${data.year + 1} учебный год. ${era}. Строго соблюдай это: не выводи в сцену учеников, которых в это время нет в Хогвартсе.`);
         lines.push(`Игровое время: ${formatTime(data.time)}. Сейчас по расписанию: ${t.now}. Дальше: ${t.next}.`);
         lines.push("Баллы факультетов начисляются и снимаются любому из четырёх факультетов, а не только факультету {{user}}: отслеживай по ходу сюжета действия NPC любого факультета (ответ у доски, нарушение правил, помощь другому ученику, геройский поступок и т.д.), а не только действия {{user}}. Когда преподаватель или староста начисляет или снимает баллы — неважно, какому факультету и за чьи действия, — обязательно добавь в конце ответа соответствующий тег: [GRYFFINDOR +10], [SLYTHERIN -5], [RAVENCLAW +10] или [HUFFLEPUFF +5]. За один ответ можно добавить несколько тегов, если баллы получают/теряют сразу несколько факультетов. Обязательно покажи, как на это реагируют окружающие: свой факультет радуется или возмущается, соперники злорадствуют или мрачнеют, конкретные ученики могут прокомментировать вслух, — а не просто сухой факт начисления.");
@@ -3898,7 +3903,73 @@ const LESSON_MIN = 60;
 const TIME_REGEX = new RegExp(`\\[\\s*TIME\\s+(${DAY_PATTERN})\\s+([01]?\\d|2[0-3]):([0-5]\\d)\\s*\\]`, "gi");
 const MEALS = [["Завтрак", 480, 540], ["Обед", 750, 840], ["Ужин", 1140, 1200]];
 
-function defaultSchedule(course) {
+// ---------- Who the player is ----------
+
+const ROLES = { student: ["Ученик", "Student"], professor: ["Профессор", "Professor"], head: ["Директор", "Headmaster"], staff: ["Работник замка", "Castle staff"] };
+// [ru, en, first year, last year]
+const SUBJECTS = [
+    ["Трансфигурация", "Transfiguration", 1, 7], ["Заклинания", "Charms", 1, 7], ["Зельеварение", "Potions", 1, 7],
+    ["Защита от Тёмных искусств", "Defence Against the Dark Arts", 1, 7], ["Травология", "Herbology", 1, 7],
+    ["История магии", "History of Magic", 1, 7], ["Астрономия", "Astronomy", 1, 7], ["Полёты на метле", "Flying", 1, 1],
+    ["Уход за магическими существами", "Care of Magical Creatures", 3, 7], ["Прорицания", "Divination", 3, 7],
+    ["Древние руны", "Ancient Runes", 3, 7], ["Нумерология", "Arithmancy", 3, 7], ["Маггловедение", "Muggle Studies", 3, 7],
+    ["Трансгрессия", "Apparition", 6, 6],
+];
+const roleOf = (data) => (ROLES[data.role] ? data.role : "student");
+const roleName = (data) => L(...ROLES[roleOf(data)]);
+const subjectNames = (data) => SUBJECTS.filter(([ru]) => data.subjects?.includes(ru)).map(([ru, en]) => L(ru, en));
+
+// what the model is told about who {{user}} is
+function roleLine(data) {
+    const role = roleOf(data);
+    if (role === "student") return L(`Курс {{user}}: ${data.course}.`, `{{user}}'s year: ${data.course}.`);
+    const who = {
+        professor: L(`{{user}} — взрослый, профессор Хогвартса, преподаёт: ${subjectNames(data).join(", ")}. Уроки в расписании {{user}} ведёт сам(а). К {{user}} обращаются «профессор», {{user}} может присуждать и снимать баллы.`,
+            `{{user}} is an adult, a Hogwarts professor teaching ${subjectNames(data).join(", ")}. {{user}} teaches the lessons on the timetable, is addressed as "Professor" and may award and take points.`),
+        head: L("{{user}} — взрослый, директор Хогвартса: руководит школой и преподавателями, принимает решения, может присуждать и снимать баллы.",
+            "{{user}} is an adult, the Headmaster or Headmistress of Hogwarts: runs the school and its staff, makes the decisions, may award and take points."),
+        staff: L(`{{user}} — взрослый, работает в замке (${data.job || "сотрудник"}). Не учится и не преподаёт, баллы не присуждает и не снимает.`,
+            `{{user}} is an adult working at the castle (${data.job || "staff"}). Neither studies nor teaches, and cannot award or take points.`),
+    }[role];
+    return `${who} ${L("Не считай {{user}} учеником; факультет {{user}}, если указан, — тот, где {{user}} учился раньше. Ивенты подстраивай под эту роль.",
+        "Never treat {{user}} as a student; the house, if given, is the one {{user}} once belonged to. Adapt events to this role.")}`;
+}
+
+function teacherSchedule(data) {
+    const S = ["09:00", "10:15", "11:30", "14:00", "15:15"];
+    const mine = SUBJECTS.filter(([ru]) => data.subjects?.includes(ru));
+    const line = (d, time, ru, en, year) => `${dayName(d)} ${time} ${L(ru, en)}, ${L(`${year} курс`, `year ${year}`)}`;
+    const lessons = [], night = [];
+    for (let round = 0; round < 2; round++) {
+        for (let year = 1; year <= 7; year++) {
+            for (const subject of mine) {
+                const [ru, , from, to] = subject;
+                if (year < from || year > to) continue;
+                if (ru !== "Астрономия") lessons.push([subject, year]);
+                else if (!round && year <= 5) night.push([subject, year]);
+            }
+        }
+    }
+    // mornings first, spread over the week
+    const slots = [0, 2, 3, 1, 4].flatMap((i) => [0, 2, 4, 1, 3].map((d) => [d, i]));
+    return [
+        ...lessons.slice(0, slots.length).map(([[ru, en], year], n) => line(slots[n][0], S[slots[n][1]], ru, en, year)),
+        ...night.map(([[ru, en], year], d) => line(d, "23:00", ru, en, year)),
+    ].join("\n");
+}
+
+function defaultSchedule(data) {
+    const role = roleOf(data);
+    if (role === "professor") return teacherSchedule(data);
+    if (role !== "student") {
+        const duties = role === "head"
+            ? [["09:00", L("Почта из Министерства", "Ministry post")], ["11:30", L("Приём в кабинете", "Office hours")], ["15:15", L("Обход замка", "Walk round the castle")]]
+            : [["09:00", L("Утренние обязанности", "Morning duties")], ["14:00", L("Дела по замку", "Work about the castle")], ["21:00", L("Вечерний обход", "Evening rounds")]];
+        const week = [0, 1, 2, 3, 4].flatMap((d) => duties.map(([time, name]) => `${dayName(d)} ${time} ${name}`));
+        if (role === "head") week.push(`${dayName(4)} 17:00 ${L("Педсовет", "Staff meeting")}`);
+        return week.join("\n");
+    }
+    const course = data.course;
     const S = ["09:00", "10:15", "11:30", "14:00", "15:15"];
     const [Tr, Z, P, D, H, I, M, R, F] = isEn()
         ? ["Transfiguration", "Charms", "Potions", "Defence Against the Dark Arts", "Herbology", "History of Magic", "Care of Magical Creatures", "Divination", "Flying"]
@@ -3965,7 +4036,7 @@ function formatSpan(min) {
 }
 
 function timetableStatus(data) {
-    const lessons = parseSchedule(data.schedule ?? defaultSchedule(data.course));
+    const lessons = parseSchedule(data.schedule ?? defaultSchedule(data));
     const t = data.time;
     const day = t % 1440;
     const current = lessons.find((l) => t >= l.at && t < l.at + LESSON_MIN);
@@ -3991,14 +4062,14 @@ function openTimetable() {
     const modal = getModal();
     modal.innerHTML = `
         <div id="hp_quiz_box">
-            <div id="hp_quiz_title">${L(`Расписание, ${data.course} курс`, `Timetable, year ${data.course}`)}</div>
+            <div id="hp_quiz_title">${L("Расписание", "Timetable")}, ${roleOf(data) === "student" ? L(`${data.course} курс`, `year ${data.course}`) : roleName(data).toLowerCase()}</div>
             <label>${L("Сейчас в игре", "In-game time now")}<input id="hp_t_now" value="${formatTime(data.time)}" /></label>
             <label>${L("Сколько времени проходит за ответ бота", "Time passing per bot reply")}<select id="hp_t_mode">
                 <option value="auto" ${isTimeAuto() ? "selected" : ""}>${L("Авто: следить за сюжетом", "Auto: follow the story")}</option>
                 <option value="fixed" ${isTimeAuto() ? "" : "selected"}>${L("Своё число минут", "My own number of minutes")}</option>
             </select></label>
             <label id="hp_t_step_row" ${isTimeAuto() ? "hidden" : ""}>${L("Минут за один ответ", "Minutes per reply")}<input id="hp_t_step" type="number" min="0" max="240" value="${data.step}" /></label>
-            <label>${L("Уроки по дням, по одному в строке: время, предмет", "Lessons by day, one per line: time, subject")}<textarea id="hp_t_list" rows="16">${esc(formatSchedule(data.schedule ?? defaultSchedule(data.course)))}</textarea></label>
+            <label>${L("Уроки по дням, по одному в строке: время, предмет", "Lessons by day, one per line: time, subject")}<textarea id="hp_t_list" rows="16">${esc(formatSchedule(data.schedule ?? defaultSchedule(data)))}</textarea></label>
             <div class="hp_actions">
                 <button id="hp_t_save">${L("Сохранить", "Save")}</button>
                 <button id="hp_t_default">${L("Вернуть стандартное", "Restore default")}</button>
@@ -4019,12 +4090,12 @@ function openTimetable() {
         ensureSettings().timeMode = document.getElementById("hp_t_mode").value;
         fresh.time = now.at;
         fresh.step = Math.max(0, parseInt(document.getElementById("hp_t_step").value, 10) || 0);
-        fresh.schedule = list === formatSchedule(defaultSchedule(fresh.course)) ? null : list;
+        fresh.schedule = list === formatSchedule(defaultSchedule(fresh)) ? null : list;
         savePoints();
         closeQuizModal();
     });
     document.getElementById("hp_t_default").addEventListener("click", () => {
-        document.getElementById("hp_t_list").value = formatSchedule(defaultSchedule(getChatData().course));
+        document.getElementById("hp_t_list").value = formatSchedule(defaultSchedule(getChatData()));
     });
     document.getElementById("hp_quiz_cancel").addEventListener("click", closeQuizModal);
 }
@@ -4168,8 +4239,10 @@ function renderPanel() {
             <span><button id="hp_resort" title="${L("Тест Шляпы", "Sorting quiz")}">🎩</button><button id="hp_manual" title="${L("Выбрать факультет вручную", "Choose a house by hand")}">✎</button></span>
         </div>
         <div class="hp_line">
-            <span>${L(`${data.course} курс`, `Year ${data.course}`)} <small>${data.courseMode === "trio" ? L("как у трио", "same as the trio") : L("свой", "custom")}</small></span>
-            <button id="hp_course_edit" title="${L("Изменить курс", "Change year")}">✎</button>
+            <span>${roleOf(data) === "student"
+                ? `${L(`Ученик, ${data.course} курс`, `Student, year ${data.course}`)} <small>${data.courseMode === "trio" ? L("как у трио", "same as the trio") : L("свой", "custom")}</small>`
+                : `${roleName(data)}<small class="hp_trait">${esc(roleOf(data) === "professor" ? subjectNames(data).join(", ") : roleOf(data) === "staff" ? data.job || "" : "")}</small>`}</span>
+            <button id="hp_course_edit" title="${L("Кто ты в замке", "Your role")}">✎</button>
         </div>
         <div class="hp_line">
             <span>${wand ? `${esc(T(wand.wood))}, ${esc(T(wand.core).toLowerCase())}` : L("Палочка не выбрана", "No wand yet")}${wand ? `<small class="hp_trait">${esc(translateTrait(wand.trait))}</small>` : ""}</span>
@@ -4365,7 +4438,47 @@ function trioCourse() {
     return year ? year - 1990 : TRIO_COURSE;
 }
 
+function setRole(role, extra = {}) {
+    const data = getChatData();
+    // another role means another week, so a hand-edited timetable no longer fits
+    if (roleOf(data) !== role || extra.subjects) data.schedule = null;
+    Object.assign(data, extra, { role });
+    savePoints();
+    closeQuizModal();
+}
+
 function openCourseSelect() {
+    const data = getChatData();
+    const modal = getModal();
+    modal.innerHTML = `
+        <div id="hp_quiz_box">
+            <div id="hp_quiz_title">${L("Кто ты в замке?", "Who are you at the castle?")}</div>
+            <div id="hp_quiz_options">${Object.entries(ROLES).map(([id, name]) => `<button class="hp_quiz_opt" data-role="${id}">${L(...name)}</button>`).join("")}</div>
+            <div class="hp_role_more"></div>
+            <button id="hp_quiz_cancel">${L("Отмена", "Cancel")}</button>
+        </div>`;
+    const more = modal.querySelector(".hp_role_more");
+    modal.querySelectorAll("[data-role]").forEach((button) => button.addEventListener("click", () => {
+        const role = button.dataset.role;
+        if (role === "student") return openYearSelect();
+        if (role === "head") return setRole(role);
+        if (role === "staff") {
+            more.innerHTML = `<input id="hp_job" placeholder="${L("Должность: лесничий, завхоз, библиотекарь…", "Post: gamekeeper, caretaker, librarian…")}" value="${esc(data.job || "")}" /><button id="hp_role_save">${L("Задать", "Set")}</button>`;
+            more.querySelector("#hp_role_save").addEventListener("click", () => setRole(role, { job: more.querySelector("#hp_job").value.trim() }));
+            return;
+        }
+        more.innerHTML = `<div>${L("Что преподаёшь?", "What do you teach?")}</div>
+            <div class="hp_subjects">${SUBJECTS.map(([ru, en]) => `<label><input type="checkbox" value="${ru}" ${data.subjects?.includes(ru) ? "checked" : ""} /> ${L(ru, en)}</label>`).join("")}</div>
+            <button id="hp_role_save">${L("Задать", "Set")}</button>`;
+        more.querySelector("#hp_role_save").addEventListener("click", () => {
+            const subjects = [...more.querySelectorAll("input:checked")].map((box) => box.value);
+            if (subjects.length) setRole(role, { subjects });
+        });
+    }));
+    modal.querySelector("#hp_quiz_cancel").addEventListener("click", closeQuizModal);
+}
+
+function openYearSelect() {
     let modal = document.getElementById("hp_quiz_modal");
     if (!modal) {
         modal = document.createElement("div");
@@ -4392,6 +4505,8 @@ function openCourseSelect() {
     if (trioCourse() < 1 || trioCourse() > 7) document.getElementById("hp_course_trio").remove();
     document.getElementById("hp_course_trio")?.addEventListener("click", () => {
         const data = getChatData();
+        if (roleOf(data) !== "student") data.schedule = null;
+        data.role = "student";
         data.course = trioCourse();
         data.courseMode = "trio";
         savePoints();
@@ -4410,6 +4525,8 @@ function openCourseSelect() {
             return;
         }
         const data = getChatData();
+        if (roleOf(data) !== "student") data.schedule = null;
+        data.role = "student";
         data.course = value;
         data.courseMode = "custom";
         savePoints();
