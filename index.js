@@ -3567,7 +3567,7 @@ const CONSTELLATIONS = [
 
 function starGame() {
     const [ru, en, base, edges] = CONSTELLATIONS[Math.floor(Math.random() * CONSTELLATIONS.length)];
-    const seconds = 45;
+    const seconds = 60;
     const hint = L(`Наведи телескоп: наложи «${ru}» на бледные звёзды так, чтобы загорелись все до одной (есть и лишние). Тащи фигуру, крути за круглую ручку, растягивай и сжимай за квадратную.`,
         `Lay "${en}" over the faint stars so that every star lights up (some are decoys). Drag the figure, turn it with the round handle, stretch and squeeze it with the square one.`);
     return openGame(L("Астрономия", "Astronomy"), hint, seconds, (stage, done) => {
@@ -3585,12 +3585,16 @@ function starGame() {
         // the handles sit at a random side every time, so they say nothing about which way is up
         const kx = Math.random() < 0.5 ? -1 : 1, ky = Math.random() < 0.5 ? -1 : 1;
         const turnAt = Math.atan2(-ky, -kx) + rnd(-0.9, 0.9);
-        stage.innerHTML = `<svg class="hp_sky" viewBox="0 0 300 300">${dust}
+        stage.innerHTML = `<div class="hp_chart"><svg viewBox="45 45 210 210">
+            ${edges.map(([a, b]) => `<line x1="${target[a].x}" y1="${target[a].y}" x2="${target[b].x}" y2="${target[b].y}"/>`).join("")}
+            ${target.map((p) => `<circle cx="${p.x}" cy="${p.y}" r="7"/>`).join("")}</svg>
+            <span>${L("Образец из учебника: вот так она и должна лежать на небе", "Textbook chart: this is how it should lie in the sky")}</span></div>
+            <svg class="hp_sky" viewBox="0 0 300 300">${dust}
             ${[...target, ...decoys].map((p) => `<circle class="hp_ghost_star" cx="${p.x}" cy="${p.y}" r="8"/>`).join("")}
             ${edges.map(() => `<line class="hp_edge"/>`).join("")}
             <line class="hp_stem"/>${base.map(() => `<path class="hp_star" d="M0-10L2.5-2.5L10 0L2.5 2.5L0 10L-2.5 2.5L-10 0L-2.5-2.5Z"/>`).join("")}
             <circle class="hp_handle" data-h="turn" r="11"/><rect class="hp_handle" data-h="size" width="20" height="20" rx="4"/></svg>`;
-        const svg = stage.querySelector("svg");
+        const svg = stage.querySelector(".hp_sky");
         const lines = svg.querySelectorAll(".hp_edge");
         const stars = svg.querySelectorAll(".hp_star");
         const turn = svg.querySelector('[data-h="turn"]');
@@ -3671,7 +3675,14 @@ function starGame() {
                 if (box) elementFX(box, spellElement("Люмос"), "great");
                 burstFX(stage, score);
                 done(score);
-            } else if (spent >= seconds) done(placed * 55); // unfinished is never a success
+            } else if (spent >= seconds) {
+                done(placed * 55); // unfinished is never a success
+                // time is up: lock the sky and show where the figure belonged
+                solved = true;
+                Object.assign(state, { x: 150, y: 150, angle: 0, sx: 1, sy: 1 });
+                svg.classList.add("hp_answer");
+                draw();
+            }
         }, 100);
         draw();
         return () => clearInterval(check);
